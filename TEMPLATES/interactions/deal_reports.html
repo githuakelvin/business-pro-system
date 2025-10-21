@@ -1,0 +1,433 @@
+{% extends 'base.html' %}
+
+{% block title %}Deal Reports - CRM{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fas fa-chart-line me-2"></i>Deal Reports</h1>
+    <a href="{% url 'interactions:deal_list' %}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Back to Deals
+    </a>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">
+            <i class="fas fa-filter me-2"></i>Report Filters
+        </h5>
+    </div>
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Status</label>
+                <select class="form-select" name="status">
+                    <option value="">All Statuses</option>
+                    <option value="new" {% if filters.status == 'new' %}selected{% endif %}>New</option>
+                    <option value="qualified" {% if filters.status == 'qualified' %}selected{% endif %}>Qualified</option>
+                    <option value="proposal" {% if filters.status == 'proposal' %}selected{% endif %}>Proposal Sent</option>
+                    <option value="negotiation" {% if filters.status == 'negotiation' %}selected{% endif %}>Negotiation</option>
+                    <option value="won" {% if filters.status == 'won' %}selected{% endif %}>Won</option>
+                    <option value="lost" {% if filters.status == 'lost' %}selected{% endif %}>Lost</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Date From</label>
+                <input type="date" class="form-control" name="date_from" value="{{ filters.date_from }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Date To</label>
+                <input type="date" class="form-control" name="date_to" value="{{ filters.date_to }}">
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="fas fa-filter me-1"></i> Apply Filters
+                </button>
+                <a href="{% url 'interactions:deal_reports' %}" class="btn btn-outline-secondary">
+                    <i class="fas fa-times me-1"></i> Clear
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stats-card border-left-primary">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                            Total Deals
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ deals.count }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-handshake fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stats-card border-left-success">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            Total Value
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                            ${{ total_value|floatformat:2 }}
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-dollar-sign fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stats-card border-left-info">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                            Avg. Deal Size
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                            ${{ avg_deal_size|floatformat:2 }}
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-chart-line fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stats-card border-left-warning">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            Win Rate
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                            {{ win_rate|floatformat:1 }}%
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-trophy fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Deal Status Distribution -->
+    <div class="col-xl-6 col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-chart-pie me-1"></i>Deal Status Distribution
+                </h6>
+            </div>
+            <div class="card-body">
+                {% if deal_by_status %}
+                <div class="chart-pie pt-4 pb-2">
+                    <canvas id="dealStatusChart" width="100%" height="150"></canvas>
+                </div>
+                <div class="mt-4 text-center small">
+                    {% for status in deal_by_status %}
+                    <span class="mr-2">
+                        <i class="fas fa-circle text-{{ status.status }}"></i> 
+                        {{ status.get_status_display }} ({{ status.count }})
+                    </span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <p class="text-muted">No deal data available for the selected filters.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Deals by User -->
+    <div class="col-xl-6 col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-success">
+                    <i class="fas fa-user-chart me-1"></i>Deals by Team Member
+                </h6>
+            </div>
+            <div class="card-body">
+                {% if deals_by_user %}
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                                <th>Team Member</th>
+                                <th>Deals</th>
+                                <th>Total Value</th>
+                                <th width="30%">Percentage</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user_stat in deals_by_user %}
+                            <tr>
+                                <td>{{ user_stat.created_by__username }}</td>
+                                <td>{{ user_stat.count }}</td>
+                                <td>${{ user_stat.total_value|default:0|floatformat:2 }}</td>
+                                <td>
+                                    <div class="progress">
+                                        <div class="progress-bar bg-success" role="progressbar" 
+                                             style="width: {% widthratio user_stat.count deals.count 100 %}%"
+                                             aria-valuenow="{% widthratio user_stat.count deals.count 100 %}" 
+                                             aria-valuemin="0" aria-valuemax="100">
+                                            {% widthratio user_stat.count deals.count 100 %}%
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <p class="text-muted">No user data available.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Deal Status Breakdown -->
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">
+            <i class="fas fa-chart-bar me-1"></i>Deal Status Breakdown
+        </h6>
+    </div>
+    <div class="card-body">
+        {% if deal_by_status %}
+        <div class="table-responsive">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Count</th>
+                        <th>Total Value</th>
+                        <th>Avg. Value</th>
+                        <th width="30%">Percentage</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for status in deal_by_status %}
+                    <tr>
+                        <td>
+                            <span class="badge 
+                                {% if status.status == 'new' %}bg-secondary
+                                {% elif status.status == 'qualified' %}bg-info
+                                {% elif status.status == 'proposal' %}bg-primary
+                                {% elif status.status == 'negotiation' %}bg-warning
+                                {% elif status.status == 'won' %}bg-success
+                                {% else %}bg-danger{% endif %}">
+                                {{ status.get_status_display }}
+                            </span>
+                        </td>
+                        <td>{{ status.count }}</td>
+                        <td>${{ status.total_value|default:0|floatformat:2 }}</td>
+                        <td>
+                            {% if status.count > 0 %}
+                                ${{ status.total_value|default:0|divisibleby:status.count|floatformat:2 }}
+                            {% else %}
+                                $0.00
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="progress">
+                                <div class="progress-bar bg-primary" role="progressbar" 
+                                     style="width: {% widthratio status.count deals.count 100 %}%"
+                                     aria-valuenow="{% widthratio status.count deals.count 100 %}" 
+                                     aria-valuemin="0" aria-valuemax="100">
+                                    {% widthratio status.count deals.count 100 %}%
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-4">
+            <p class="text-muted">No deal data available for the selected filters.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Detailed Deals Table -->
+<div class="card shadow">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+        <h6 class="m-0 font-weight-bold text-primary">
+            <i class="fas fa-table me-1"></i>Detailed Deals
+        </h6>
+        <span class="badge bg-primary">{{ deals.count }} deals</span>
+    </div>
+    <div class="card-body">
+        {% if deals %}
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Title</th>
+                        <th>Customer</th>
+                        <th>Value</th>
+                        <th>Status</th>
+                        <th>Expected Close</th>
+                        <th>Created By</th>
+                        <th>Created Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for deal in deals %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'interactions:deal_detail' deal.pk %}">
+                                {{ deal.title }}
+                            </a>
+                        </td>
+                        <td>
+                            <a href="{% url 'customers:customer_detail' deal.customer.pk %}">
+                                {{ deal.customer.name }}
+                            </a>
+                        </td>
+                        <td>${{ deal.value }}</td>
+                        <td>
+                            <span class="badge 
+                                {% if deal.status == 'new' %}bg-secondary
+                                {% elif deal.status == 'qualified' %}bg-info
+                                {% elif deal.status == 'proposal' %}bg-primary
+                                {% elif deal.status == 'negotiation' %}bg-warning
+                                {% elif deal.status == 'won' %}bg-success
+                                {% else %}bg-danger{% endif %}">
+                                {{ deal.get_status_display }}
+                            </span>
+                        </td>
+                        <td>{{ deal.expected_close_date|date:"M d, Y" }}</td>
+                        <td>{{ deal.created_by.username }}</td>
+                        <td>{{ deal.created_at|date:"M d, Y" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-handshake fa-3x text-muted mb-3"></i>
+            <h4 class="text-muted">No Deals Found</h4>
+            <p class="text-muted">Try adjusting your filters or create some deals first.</p>
+            <a href="{% url 'interactions:deal_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus-circle me-1"></i> Create Deal
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Export Options -->
+<div class="card shadow mt-4">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-info">
+            <i class="fas fa-download me-1"></i>Export Report
+        </h6>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <p class="mb-3">Export the current report data:</p>
+                <div class="btn-group">
+                    <button class="btn btn-outline-success" disabled>
+                        <i class="fas fa-file-csv me-1"></i> Export as CSV
+                    </button>
+                    <button class="btn btn-outline-danger" disabled>
+                        <i class="fas fa-file-pdf me-1"></i> Export as PDF
+                    </button>
+                </div>
+                <small class="text-muted d-block mt-2">Export functionality coming soon</small>
+            </div>
+            <div class="col-md-6">
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-info-circle me-2"></i>Report Information</h6>
+                    <small>
+                        This report shows all deals matching your current filters.
+                        Track your sales pipeline performance and team member contributions.
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Deal Status Chart
+        {% if deal_by_status %}
+        var ctx = document.getElementById('dealStatusChart').getContext('2d');
+        var dealStatusChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: [
+                    {% for status in deal_by_status %}
+                    '{{ status.get_status_display }}'{% if not forloop.last %},{% endif %}
+                    {% endfor %}
+                ],
+                datasets: [{
+                    data: [
+                        {% for status in deal_by_status %}
+                        {{ status.count }}{% if not forloop.last %},{% endif %}
+                        {% endfor %}
+                    ],
+                    backgroundColor: [
+                        '#858796', '#36b9cc', '#4e73df', '#f6c23e', '#1cc88a', '#e74a3b'
+                    ],
+                    hoverBackgroundColor: [
+                        '#6c757d', '#2c9faf', '#2e59d9', '#d4a017', '#17a673', '#be2617'
+                    ],
+                }],
+            },
+            options: {
+                maintainAspectRatio: false,
+                tooltips: {
+                    backgroundColor: "rgb(255,255,255)",
+                    bodyFontColor: "#858796",
+                    borderColor: '#dddfeb',
+                    borderWidth: 1,
+                },
+                legend: {
+                    display: false
+                },
+                cutoutPercentage: 70,
+            },
+        });
+        {% endif %}
+    });
+</script>
+{% endblock %}

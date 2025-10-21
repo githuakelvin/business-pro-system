@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+
+{% block title %}Archive Customer - CRM{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-warning text-white">
+                <h4 class="card-title mb-0">
+                    <i class="fas fa-archive me-2"></i>Archive Customer
+                </h4>
+            </div>
+            <div class="card-body text-center">
+                <i class="fas fa-user-slash fa-4x text-warning mb-3"></i>
+                <h4>Archive {{ customer.name }}?</h4>
+                <p class="text-muted">
+                    You are about to archive <strong>{{ customer.name }}</strong>.
+                    This will remove the customer from active lists but preserve all data.
+                </p>
+                
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <strong>Note:</strong> This action archives the customer but does not delete any data.
+                    You can restore archived customers from the admin panel.
+                </div>
+                
+                <div class="mt-4">
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="d-flex justify-content-center gap-3">
+                            <a href="{% url 'customers:customer_detail' customer.pk %}" class="btn btn-secondary">
+                                <i class="fas fa-arrow-left me-1"></i> Cancel
+                            </a>
+                            <button type="submit" class="btn btn-warning">
+                                <i class="fas fa-archive me-1"></i> Yes, Archive Customer
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,472 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - CRM{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fas fa-tachometer-alt me-2"></i>CRM Dashboard</h1>
+    <div class="btn-group">
+        <a href="{% url 'interactions:interaction_reports' %}" class="btn btn-outline-primary">
+            <i class="fas fa-chart-bar me-1"></i> View Reports
+        </a>
+        <a href="{% url 'interactions:interaction_create' %}" class="btn btn-primary">
+            <i class="fas fa-plus-circle me-1"></i> Quick Add
+        </a>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stats-card border-left-primary shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                            Total Customers
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_customers }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-users fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stats-card border-left-success shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            Total Interactions
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_interactions }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-comments fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stats-card border-left-info shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                            Active Deals
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_deals }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-handshake fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stats-card border-left-warning shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            Total Deal Value
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">${{ total_deal_value }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-dollar-sign fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Recent Interactions -->
+    <div class="col-xl-6 col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-comments me-1"></i>Recent Interactions
+                </h6>
+                <a href="{% url 'interactions:interaction_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body">
+                {% if recent_interactions %}
+                <div class="list-group list-group-flush">
+                    {% for interaction in recent_interactions %}
+                    <div class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">
+                                <a href="{% url 'interactions:interaction_detail' interaction.pk %}" class="text-decoration-none">
+                                    {{ interaction.subject }}
+                                </a>
+                            </h6>
+                            <small class="text-muted">{{ interaction.interaction_date|timesince }} ago</small>
+                        </div>
+                        <p class="mb-1 text-muted small">
+                            <i class="fas fa-user me-1"></i>{{ interaction.customer.name }}
+                            <span class="badge ms-2 
+                                {% if interaction.interaction_type == 'call' %}bg-primary
+                                {% elif interaction.interaction_type == 'email' %}bg-success
+                                {% elif interaction.interaction_type == 'meeting' %}bg-warning
+                                {% elif interaction.interaction_type == 'demo' %}bg-info
+                                {% else %}bg-secondary{% endif %}">
+                                {{ interaction.get_interaction_type_display }}
+                            </span>
+                        </p>
+                        <small class="text-muted">
+                            <i class="fas fa-user-edit me-1"></i>By {{ interaction.created_by.username }}
+                        </small>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-comments fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">No interactions recorded yet.</p>
+                    <a href="{% url 'interactions:interaction_create' %}" class="btn btn-primary btn-sm">
+                        <i class="fas fa-plus-circle me-1"></i> Create First Interaction
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Deals -->
+    <div class="col-xl-6 col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-success">
+                    <i class="fas fa-handshake me-1"></i>Recent Deals
+                </h6>
+                <a href="{% url 'interactions:deal_list' %}" class="btn btn-sm btn-outline-success">View All</a>
+            </div>
+            <div class="card-body">
+                {% if recent_deals %}
+                <div class="list-group list-group-flush">
+                    {% for deal in recent_deals %}
+                    <div class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">
+                                <a href="{% url 'interactions:deal_detail' deal.pk %}" class="text-decoration-none">
+                                    {{ deal.title }}
+                                </a>
+                            </h6>
+                            <strong class="text-success">${{ deal.value }}</strong>
+                        </div>
+                        <p class="mb-1 text-muted small">
+                            <i class="fas fa-user me-1"></i>{{ deal.customer.name }}
+                            <span class="badge ms-2 
+                                {% if deal.status == 'new' %}bg-secondary
+                                {% elif deal.status == 'qualified' %}bg-info
+                                {% elif deal.status == 'proposal' %}bg-primary
+                                {% elif deal.status == 'negotiation' %}bg-warning
+                                {% elif deal.status == 'won' %}bg-success
+                                {% else %}bg-danger{% endif %}">
+                                {{ deal.get_status_display }}
+                            </span>
+                        </p>
+                        <small class="text-muted">
+                            <i class="fas fa-calendar me-1"></i>Closes {{ deal.expected_close_date|date:"M d" }}
+                        </small>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-handshake fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">No deals created yet.</p>
+                    <a href="{% url 'interactions:deal_create' %}" class="btn btn-success btn-sm">
+                        <i class="fas fa-plus-circle me-1"></i> Create First Deal
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Deal Pipeline -->
+    <div class="col-xl-8 col-lg-7">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-funnel-dollar me-1"></i>Deal Pipeline
+                </h6>
+            </div>
+            <div class="card-body">
+                {% if deal_status_counts %}
+                <div class="row">
+                    {% for status in deal_status_counts %}
+                    <div class="col-md-2 col-6 mb-3 text-center">
+                        <div class="card border-0">
+                            <div class="card-body p-3">
+                                <div class="h2 mb-0 font-weight-bold 
+                                    {% if status.status == 'new' %}text-secondary
+                                    {% elif status.status == 'qualified' %}text-info
+                                    {% elif status.status == 'proposal' %}text-primary
+                                    {% elif status.status == 'negotiation' %}text-warning
+                                    {% elif status.status == 'won' %}text-success
+                                    {% else %}text-danger{% endif %}">
+                                    {{ status.count }}
+                                </div>
+                                <div class="text-muted small text-uppercase font-weight-bold">
+                                    {{ status.status|title }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <!-- Pipeline Visualization -->
+                <div class="mt-4">
+                    <h6 class="text-muted mb-3">Pipeline Progress</h6>
+                    <div class="progress" style="height: 30px;">
+                        {% with total=deal_status_counts|length %}
+                        {% for status in deal_status_counts %}
+                        <div class="progress-bar 
+                            {% if status.status == 'new' %}bg-secondary
+                            {% elif status.status == 'qualified' %}bg-info
+                            {% elif status.status == 'proposal' %}bg-primary
+                            {% elif status.status == 'negotiation' %}bg-warning
+                            {% elif status.status == 'won' %}bg-success
+                            {% else %}bg-danger{% endif %}" 
+                            style="width: {% widthratio status.count total_deals 100 %}%"
+                            data-bs-toggle="tooltip" 
+                            title="{{ status.get_status_display }}: {{ status.count }} deals">
+                            {{ status.status|title }} ({{ status.count }})
+                        </div>
+                        {% endfor %}
+                        {% endwith %}
+                    </div>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-funnel-dollar fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">No deals in the pipeline yet.</p>
+                    <a href="{% url 'interactions:deal_create' %}" class="btn btn-primary btn-sm">
+                        <i class="fas fa-plus-circle me-1"></i> Start Building Pipeline
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions & Activity Summary -->
+    <div class="col-xl-4 col-lg-5">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-info">
+                    <i class="fas fa-bolt me-1"></i>Quick Actions
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'interactions:interaction_create' %}" class="btn btn-outline-primary btn-block text-start">
+                        <i class="fas fa-plus-circle me-2"></i>Log New Interaction
+                    </a>
+                    <a href="{% url 'interactions:deal_create' %}" class="btn btn-outline-success btn-block text-start">
+                        <i class="fas fa-handshake me-2"></i>Create New Deal
+                    </a>
+                    <a href="{% url 'customers:customer_create' %}" class="btn btn-outline-info btn-block text-start">
+                        <i class="fas fa-user-plus me-2"></i>Add New Customer
+                    </a>
+                    <a href="{% url 'interactions:interaction_reports' %}" class="btn btn-outline-warning btn-block text-start">
+                        <i class="fas fa-chart-bar me-2"></i>View Reports
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interaction Types Summary -->
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-warning">
+                    <i class="fas fa-chart-pie me-1"></i>Interaction Types
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="chart-pie pt-4 pb-2">
+                    <canvas id="interactionTypeChart" width="100%" height="150"></canvas>
+                </div>
+                <div class="mt-4 text-center small">
+                    <span class="mr-2">
+                        <i class="fas fa-circle text-primary"></i> Calls
+                    </span>
+                    <span class="mr-2">
+                        <i class="fas fa-circle text-success"></i> Emails
+                    </span>
+                    <span class="mr-2">
+                        <i class="fas fa-circle text-warning"></i> Meetings
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Upcoming Activities -->
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-danger">
+                    <i class="fas fa-calendar-alt me-1"></i>Today's Activities
+                </h6>
+            </div>
+            <div class="card-body">
+                {% with todays_interactions=recent_interactions|slice:":3" %}
+                    {% if todays_interactions %}
+                    <div class="table-responsive">
+                        <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Customer</th>
+                                    <th>Type</th>
+                                    <th>Subject</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for interaction in todays_interactions %}
+                                <tr>
+                                    <td>{{ interaction.interaction_date|date:"H:i" }}</td>
+                                    <td>
+                                        <a href="{% url 'customers:customer_detail' interaction.customer.pk %}">
+                                            {{ interaction.customer.name }}
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <span class="badge 
+                                            {% if interaction.interaction_type == 'call' %}bg-primary
+                                            {% elif interaction.interaction_type == 'email' %}bg-success
+                                            {% elif interaction.interaction_type == 'meeting' %}bg-warning
+                                            {% elif interaction.interaction_type == 'demo' %}bg-info
+                                            {% else %}bg-secondary{% endif %}">
+                                            {{ interaction.get_interaction_type_display }}
+                                        </span>
+                                    </td>
+                                    <td>{{ interaction.subject }}</td>
+                                    <td>
+                                        {% if interaction.interaction_date|date:"Y-m-d" == today %}
+                                        <span class="badge bg-success">Today</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">Completed</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No activities scheduled for today.</p>
+                        <a href="{% url 'interactions:interaction_create' %}" class="btn btn-primary btn-sm">
+                            <i class="fas fa-plus-circle me-1"></i> Schedule Activity
+                        </a>
+                    </div>
+                    {% endif %}
+                {% endwith %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Initialize tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl)
+    });
+
+    // Interaction Type Chart
+    document.addEventListener('DOMContentLoaded', function() {
+        var ctx = document.getElementById('interactionTypeChart').getContext('2d');
+        var interactionTypeChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Calls', 'Emails', 'Meetings', 'Demos', 'Other'],
+                datasets: [{
+                    data: [35, 25, 20, 15, 5], // Sample data - replace with actual data from context
+                    backgroundColor: [
+                        '#4e73df',
+                        '#1cc88a',
+                        '#f6c23e',
+                        '#36b9cc',
+                        '#858796'
+                    ],
+                    hoverBackgroundColor: [
+                        '#2e59d9',
+                        '#17a673',
+                        '#d4a017',
+                        '#2c9faf',
+                        '#6c757d'
+                    ],
+                    hoverBorderColor: "rgba(234, 236, 244, 1)",
+                }],
+            },
+            options: {
+                maintainAspectRatio: false,
+                tooltips: {
+                    backgroundColor: "rgb(255,255,255)",
+                    bodyFontColor: "#858796",
+                    borderColor: '#dddfeb',
+                    borderWidth: 1,
+                    xPadding: 15,
+                    yPadding: 15,
+                    displayColors: false,
+                    caretPadding: 10,
+                },
+                legend: {
+                    display: false
+                },
+                cutoutPercentage: 70,
+            },
+        });
+    });
+</script>
+
+<style>
+    .border-left-primary {
+        border-left: 0.25rem solid #4e73df !important;
+    }
+    .border-left-success {
+        border-left: 0.25rem solid #1cc88a !important;
+    }
+    .border-left-info {
+        border-left: 0.25rem solid #36b9cc !important;
+    }
+    .border-left-warning {
+        border-left: 0.25rem solid #f6c23e !important;
+    }
+    .stats-card:hover {
+        transform: translateY(-5px);
+        transition: transform 0.2s;
+    }
+    .chart-pie {
+        position: relative;
+        height: 150px;
+        width: 100%;
+    }
+</style>
+{% endblock %}

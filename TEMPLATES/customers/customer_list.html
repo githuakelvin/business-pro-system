@@ -1,0 +1,228 @@
+{% extends 'base.html' %}
+
+{% block title %}Customers - CRM{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fas fa-users me-2"></i>Customers</h1>
+    <div class="btn-group">
+        <a href="{% url 'customers:customer_dashboard' %}" class="btn btn-outline-info">
+            <i class="fas fa-chart-bar me-1"></i> Dashboard
+        </a>
+        <a href="{% url 'customers:customer_create' %}" class="btn btn-primary">
+            <i class="fas fa-plus-circle me-1"></i> Add Customer
+        </a>
+    </div>
+</div>
+
+<!-- Quick Stats -->
+<div class="row mb-4">
+    <div class="col-xl-2 col-md-4 col-6 mb-3">
+        <div class="card stats-card border-left-primary">
+            <div class="card-body text-center p-3">
+                <h6 class="card-title text-muted">Total</h6>
+                <h3 class="text-primary">{{ total_customers }}</h3>
+            </div>
+        </div>
+    </div>
+    {% for stat in customers_by_type %}
+    <div class="col-xl-2 col-md-4 col-6 mb-3">
+        <div class="card stats-card border-left-{{ stat.customer_type|default:'secondary' }}">
+            <div class="card-body text-center p-3">
+                <h6 class="card-title text-muted">{{ stat.customer_type|title }}</h6>
+                <h3 class="text-{{ stat.customer_type|default:'secondary' }}">{{ stat.count }}</h3>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">
+            <i class="fas fa-filter me-2"></i>Filters & Search
+        </h5>
+    </div>
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Customer Type</label>
+                {{ form.customer_type }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Industry</label>
+                {{ form.industry }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Source</label>
+                {{ form.source }}
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Assigned To</label>
+                {{ form.assigned_to }}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Search</label>
+                {{ form.search }}
+            </div>
+            <div class="col-md-6 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="fas fa-search me-1"></i> Apply Filters
+                </button>
+                <a href="{% url 'customers:customer_list' %}" class="btn btn-outline-secondary">
+                    <i class="fas fa-times me-1"></i> Clear
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Customers Table -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">Customer List</h5>
+        <div class="btn-group">
+            <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                <i class="fas fa-sort me-1"></i> Sort
+            </button>
+            <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="?order_by=name">Name A-Z</a></li>
+                <li><a class="dropdown-item" href="?order_by=-name">Name Z-A</a></li>
+                <li><a class="dropdown-item" href="?order_by=company">Company A-Z</a></li>
+                <li><a class="dropdown-item" href="?order_by=-created_at">Newest First</a></li>
+                <li><a class="dropdown-item" href="?order_by=created_at">Oldest First</a></li>
+            </ul>
+        </div>
+    </div>
+    <div class="card-body">
+        {% if page_obj %}
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Name</th>
+                        <th>Company</th>
+                        <th>Contact</th>
+                        <th>Type</th>
+                        <th>Industry</th>
+                        <th>Assigned To</th>
+                        <th>Last Contact</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for customer in page_obj %}
+                    <tr>
+                        <td>
+                            <strong>
+                                <a href="{% url 'customers:customer_detail' customer.pk %}" class="text-decoration-none">
+                                    {{ customer.name }}
+                                </a>
+                            </strong>
+                            {% if customer.tags %}
+                            <br>
+                            <small>
+                                {% for tag in customer.get_tags_list %}
+                                <span class="badge bg-light text-dark">{{ tag }}</span>
+                                {% endfor %}
+                            </small>
+                            {% endif %}
+                        </td>
+                        <td>{{ customer.company|default:"-" }}</td>
+                        <td>
+                            <div>{{ customer.email }}</div>
+                            <small class="text-muted">{{ customer.phone|default:"" }}</small>
+                        </td>
+                        <td>
+                            <span class="badge 
+                                {% if customer.customer_type == 'lead' %}bg-warning
+                                {% elif customer.customer_type == 'prospect' %}bg-info
+                                {% elif customer.customer_type == 'active' %}bg-success
+                                {% elif customer.customer_type == 'vip' %}bg-danger
+                                {% else %}bg-secondary{% endif %}">
+                                {{ customer.get_customer_type_display }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if customer.industry %}
+                            <span class="badge bg-light text-dark">{{ customer.get_industry_display }}</span>
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if customer.assigned_to %}
+                            <small>{{ customer.assigned_to.get_full_name|default:customer.assigned_to.username }}</small>
+                            {% else %}
+                            <span class="text-muted">Unassigned</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if customer.last_contacted %}
+                            <small>{{ customer.last_contacted|date:"M d, Y" }}</small>
+                            {% else %}
+                            <span class="text-muted">Never</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'customers:customer_detail' customer.pk %}" class="btn btn-outline-info" title="View">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="{% url 'customers:customer_update' customer.pk %}" class="btn btn-outline-warning" title="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <a href="{% url 'interactions:interaction_create_for_customer' customer.pk %}" class="btn btn-outline-primary" title="Log Interaction">
+                                    <i class="fas fa-comment"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+        <nav aria-label="Customer pagination">
+            <ul class="pagination justify-content-center">
+                {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page=1{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">First</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">Previous</a>
+                </li>
+                {% endif %}
+
+                <li class="page-item active">
+                    <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                </li>
+
+                {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">Next</a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">Last</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-users fa-3x text-muted mb-3"></i>
+            <h4 class="text-muted">No Customers Found</h4>
+            <p class="text-muted">Try adjusting your filters or create your first customer.</p>
+            <a href="{% url 'customers:customer_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus-circle me-1"></i> Add First Customer
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

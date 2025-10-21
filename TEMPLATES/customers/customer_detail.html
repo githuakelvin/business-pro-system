@@ -1,0 +1,461 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ customer.name }} - CRM{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>
+        <i class="fas fa-user me-2"></i>{{ customer.name }}
+        {% if customer.company %}
+        <small class="text-muted">- {{ customer.company }}</small>
+        {% endif %}
+    </h1>
+    <div class="btn-group">
+        <a href="{% url 'customers:customer_update' customer.pk %}" class="btn btn-warning">
+            <i class="fas fa-edit me-1"></i> Edit
+        </a>
+        <a href="{% url 'interactions:interaction_create_for_customer' customer.pk %}" class="btn btn-primary">
+            <i class="fas fa-comment me-1"></i> Log Interaction
+        </a>
+        <a href="{% url 'interactions:deal_create_for_customer' customer.pk %}" class="btn btn-success">
+            <i class="fas fa-handshake me-1"></i> Create Deal
+        </a>
+        <a href="{% url 'customers:customer_list' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-1"></i> Back
+        </a>
+    </div>
+</div>
+
+<!-- Customer Overview -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Customer Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-sm">
+                            <tr>
+                                <th width="40%">Customer Type:</th>
+                                <td>
+                                    <span class="badge 
+                                        {% if customer.customer_type == 'lead' %}bg-warning
+                                        {% elif customer.customer_type == 'prospect' %}bg-info
+                                        {% elif customer.customer_type == 'active' %}bg-success
+                                        {% elif customer.customer_type == 'vip' %}bg-danger
+                                        {% else %}bg-secondary{% endif %}">
+                                        {{ customer.get_customer_type_display }}
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Email:</th>
+                                <td>
+                                    <a href="mailto:{{ customer.email }}">{{ customer.email }}</a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Phone:</th>
+                                <td>{{ customer.phone|default:"-" }}</td>
+                            </tr>
+                            <tr>
+                                <th>Website:</th>
+                                <td>
+                                    {% if customer.website %}
+                                    <a href="{{ customer.website }}" target="_blank">{{ customer.website }}</a>
+                                    {% else %}
+                                    -
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-sm">
+                            <tr>
+                                <th width="40%">Industry:</th>
+                                <td>{{ customer.get_industry_display|default:"-" }}</td>
+                            </tr>
+                            <tr>
+                                <th>Source:</th>
+                                <td>{{ customer.get_source_display|default:"-" }}</td>
+                            </tr>
+                            <tr>
+                                <th>Assigned To:</th>
+                                <td>
+                                    {% if customer.assigned_to %}
+                                    {{ customer.assigned_to.get_full_name|default:customer.assigned_to.username }}
+                                    {% else %}
+                                    <span class="text-muted">Unassigned</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Last Contacted:</th>
+                                <td>
+                                    {% if customer.last_contacted %}
+                                    {{ customer.last_contacted|date:"M d, Y" }}
+                                    <form method="post" action="{% url 'customers:update_last_contacted' customer.pk %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-primary ms-2">Update</button>
+                                    </form>
+                                    {% else %}
+                                    <span class="text-muted">Never</span>
+                                    <form method="post" action="{% url 'customers:update_last_contacted' customer.pk %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-primary ms-2">Mark Contacted</button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                
+                {% if customer.address %}
+                <div class="row mt-3">
+                    <div class="col-12">
+                        <strong>Address:</strong>
+                        <p class="mb-0">{{ customer.address|linebreaks }}</p>
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if customer.tags %}
+                <div class="row mt-3">
+                    <div class="col-12">
+                        <strong>Tags:</strong>
+                        <div>
+                            {% for tag in customer.get_tags_list %}
+                            <span class="badge bg-light text-dark">{{ tag }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if customer.notes %}
+                <div class="row mt-3">
+                    <div class="col-12">
+                        <strong>Internal Notes:</strong>
+                        <p class="mb-0 text-muted">{{ customer.notes|linebreaks }}</p>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <!-- Quick Stats -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="card-title mb-0">Quick Stats</h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6 mb-3">
+                        <div class="h4 text-primary">{{ customer.interaction_count }}</div>
+                        <small class="text-muted">Interactions</small>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <div class="h4 text-success">{{ customer.deal_count }}</div>
+                        <small class="text-muted">Deals</small>
+                    </div>
+                    <div class="col-6">
+                        <div class="h4 text-info">{{ contacts.count }}</div>
+                        <small class="text-muted">Contacts</small>
+                    </div>
+                    <div class="col-6">
+                        <div class="h4 text-warning">{{ notes.count }}</div>
+                        <small class="text-muted">Notes</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">Quick Actions</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'interactions:interaction_create_for_customer' customer.pk %}" class="btn btn-outline-primary text-start">
+                        <i class="fas fa-comment me-2"></i>Log Interaction
+                    </a>
+                    <a href="{% url 'interactions:deal_create_for_customer' customer.pk %}" class="btn btn-outline-success text-start">
+                        <i class="fas fa-handshake me-2"></i>Create Deal
+                    </a>
+                    <a href="tel:{{ customer.phone }}" class="btn btn-outline-info text-start">
+                        <i class="fas fa-phone me-2"></i>Call Customer
+                    </a>
+                    <a href="mailto:{{ customer.email }}" class="btn btn-outline-warning text-start">
+                        <i class="fas fa-envelope me-2"></i>Email Customer
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabs for detailed information -->
+<ul class="nav nav-tabs mb-4" id="customerTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="contacts-tab" data-bs-toggle="tab" data-bs-target="#contacts" type="button" role="tab">
+            <i class="fas fa-address-book me-1"></i> Contact Persons
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="notes-tab" data-bs-toggle="tab" data-bs-target="#notes" type="button" role="tab">
+            <i class="fas fa-sticky-note me-1"></i> Internal Notes
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="interactions-tab" data-bs-toggle="tab" data-bs-target="#interactions" type="button" role="tab">
+            <i class="fas fa-comments me-1"></i> Recent Interactions
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="deals-tab" data-bs-toggle="tab" data-bs-target="#deals" type="button" role="tab">
+            <i class="fas fa-handshake me-1"></i> Deals
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="customerTabsContent">
+    <!-- Contacts Tab -->
+    <div class="tab-pane fade show active" id="contacts" role="tabpanel">
+        <div class="row">
+            <div class="col-md-8">
+                {% if contacts %}
+                <div class="row">
+                    {% for contact in contacts %}
+                    <div class="col-md-6 mb-3">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h6 class="card-title">
+                                    {{ contact.name }}
+                                    {% if contact.is_primary %}
+                                    <span class="badge bg-primary">Primary</span>
+                                    {% endif %}
+                                </h6>
+                                <p class="card-text">
+                                    <strong>Position:</strong> {{ contact.position }}<br>
+                                    {% if contact.department %}
+                                    <strong>Department:</strong> {{ contact.department }}<br>
+                                    {% endif %}
+                                    <strong>Email:</strong> <a href="mailto:{{ contact.email }}">{{ contact.email }}</a><br>
+                                    {% if contact.phone %}
+                                    <strong>Phone:</strong> {{ contact.phone }}<br>
+                                    {% endif %}
+                                </p>
+                                {% if contact.notes %}
+                                <p class="card-text"><small class="text-muted">{{ contact.notes }}</small></p>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-address-book fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">No contact persons added yet.</p>
+                </div>
+                {% endif %}
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">Add Contact Person</h6>
+                    </div>
+                    <div class="card-body">
+                        <form method="post">
+                            {% csrf_token %}
+                            {{ contact_form.as_p }}
+                            <button type="submit" name="add_contact" class="btn btn-primary w-100">
+                                <i class="fas fa-plus-circle me-1"></i> Add Contact
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notes Tab -->
+    <div class="tab-pane fade" id="notes" role="tabpanel">
+        <div class="row">
+            <div class="col-md-8">
+                {% if notes %}
+                {% for note in notes %}
+                <div class="card mb-3">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h6 class="card-title mb-0">{{ note.title }}</h6>
+                        <div>
+                            <span class="badge 
+                                {% if note.priority == 'low' %}bg-secondary
+                                {% elif note.priority == 'medium' %}bg-info
+                                {% elif note.priority == 'high' %}bg-warning
+                                {% else %}bg-danger{% endif %}">
+                                {{ note.get_priority_display }}
+                            </span>
+                            {% if note.is_important %}
+                            <span class="badge bg-danger">Important</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <p class="card-text">{{ note.content|linebreaks }}</p>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted">
+                                Added by {{ note.created_by.username }} on {{ note.created_at|date:"M d, Y" }}
+                            </small>
+                            {% if note.updated_at != note.created_at %}
+                            <small class="text-muted">
+                                Updated {{ note.updated_at|date:"M d, Y" }}
+                            </small>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-sticky-note fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">No internal notes added yet.</p>
+                </div>
+                {% endif %}
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">Add Internal Note</h6>
+                    </div>
+                    <div class="card-body">
+                        <form method="post">
+                            {% csrf_token %}
+                            {{ note_form.as_p }}
+                            <button type="submit" name="add_note" class="btn btn-primary w-100">
+                                <i class="fas fa-plus-circle me-1"></i> Add Note
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interactions Tab -->
+    <div class="tab-pane fade" id="interactions" role="tabpanel">
+        {% if interactions %}
+        <div class="list-group">
+            {% for interaction in interactions %}
+            <a href="{% url 'interactions:interaction_detail' interaction.pk %}" class="list-group-item list-group-item-action">
+                <div class="d-flex w-100 justify-content-between">
+                    <h6 class="mb-1">{{ interaction.subject }}</h6>
+                    <small>{{ interaction.interaction_date|date:"M d, Y" }}</small>
+                </div>
+                <p class="mb-1">{{ interaction.notes|truncatewords:30 }}</p>
+                <small class="text-muted">
+                    <span class="badge 
+                        {% if interaction.interaction_type == 'call' %}bg-primary
+                        {% elif interaction.interaction_type == 'email' %}bg-success
+                        {% elif interaction.interaction_type == 'meeting' %}bg-warning
+                        {% elif interaction.interaction_type == 'demo' %}bg-info
+                        {% else %}bg-secondary{% endif %}">
+                        {{ interaction.get_interaction_type_display }}
+                    </span>
+                    • By {{ interaction.created_by.username }}
+                </small>
+            </a>
+            {% endfor %}
+        </div>
+        <div class="mt-3 text-center">
+            <a href="{% url 'interactions:interaction_list' %}?customer={{ customer.pk }}" class="btn btn-outline-primary">
+                View All Interactions
+            </a>
+        </div>
+        {% else %}
+        <div class="text-center py-4">
+            <i class="fas fa-comments fa-3x text-muted mb-3"></i>
+            <p class="text-muted">No interactions recorded yet.</p>
+            <a href="{% url 'interactions:interaction_create_for_customer' customer.pk %}" class="btn btn-primary">
+                <i class="fas fa-plus-circle me-1"></i> Log First Interaction
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Deals Tab -->
+    <div class="tab-pane fade" id="deals" role="tabpanel">
+        {% if deals %}
+        <div class="row">
+            {% for deal in deals %}
+            <div class="col-md-6 mb-3">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h6 class="card-title">
+                            <a href="{% url 'interactions:deal_detail' deal.pk %}" class="text-decoration-none">
+                                {{ deal.title }}
+                            </a>
+                        </h6>
+                        <p class="card-text">
+                            <strong>Value:</strong> ${{ deal.value }}<br>
+                            <strong>Status:</strong> 
+                            <span class="badge 
+                                {% if deal.status == 'new' %}bg-secondary
+                                {% elif deal.status == 'qualified' %}bg-info
+                                {% elif deal.status == 'proposal' %}bg-primary
+                                {% elif deal.status == 'negotiation' %}bg-warning
+                                {% elif deal.status == 'won' %}bg-success
+                                {% else %}bg-danger{% endif %}">
+                                {{ deal.get_status_display }}
+                            </span><br>
+                            <strong>Expected Close:</strong> {{ deal.expected_close_date|date:"M d, Y" }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="mt-3 text-center">
+            <a href="{% url 'interactions:deal_list' %}" class="btn btn-outline-primary">
+                View All Deals
+            </a>
+        </div>
+        {% else %}
+        <div class="text-center py-4">
+            <i class="fas fa-handshake fa-3x text-muted mb-3"></i>
+            <p class="text-muted">No deals created yet.</p>
+            <a href="{% url 'interactions:deal_create_for_customer' customer.pk %}" class="btn btn-success">
+                <i class="fas fa-plus-circle me-1"></i> Create First Deal
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Add Bootstrap classes to form fields
+    document.addEventListener('DOMContentLoaded', function() {
+        const inputs = document.querySelectorAll('input, select, textarea');
+        inputs.forEach(input => {
+            if (!input.classList.contains('btn')) {
+                input.classList.add('form-control');
+            }
+        });
+        
+        // Add form-control class to select elements specifically
+        const selects = document.querySelectorAll('select');
+        selects.forEach(select => {
+            select.classList.add('form-select');
+        });
+    });
+</script>
+{% endblock %}

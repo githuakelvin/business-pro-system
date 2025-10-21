@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+
+{% block title %}Deals - CRM{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fas fa-handshake me-2"></i>Deals</h1>
+    <a href="{% url 'interactions:deal_create' %}" class="btn btn-primary">
+        <i class="fas fa-plus-circle me-1"></i> Add New Deal
+    </a>
+</div>
+
+<div class="row mb-4">
+    {% for status in deal_status_counts %}
+    <div class="col-md-2 col-6 mb-3">
+        <div class="card stats-card">
+            <div class="card-body text-center p-3">
+                <h6 class="card-title text-muted">{{ status.status|title }}</h6>
+                <h3 class="text-primary">{{ status.count }}</h3>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Sales Pipeline</h5>
+    </div>
+    <div class="card-body">
+        {% if deals %}
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Title</th>
+                        <th>Customer</th>
+                        <th>Value</th>
+                        <th>Status</th>
+                        <th>Expected Close</th>
+                        <th>Created By</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for deal in deals %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'interactions:deal_detail' deal.pk %}">
+                                {{ deal.title }}
+                            </a>
+                        </td>
+                        <td>
+                            <a href="{% url 'customer_detail' deal.customer.pk %}">
+                                {{ deal.customer.name }}
+                            </a>
+                        </td>
+                        <td>${{ deal.value }}</td>
+                        <td>
+                            <span class="badge 
+                                {% if deal.status == 'new' %}bg-secondary
+                                {% elif deal.status == 'qualified' %}bg-info
+                                {% elif deal.status == 'proposal' %}bg-primary
+                                {% elif deal.status == 'negotiation' %}bg-warning
+                                {% elif deal.status == 'won' %}bg-success
+                                {% else %}bg-danger{% endif %}">
+                                {{ deal.get_status_display }}
+                            </span>
+                        </td>
+                        <td>{{ deal.expected_close_date|date:"M d, Y" }}</td>
+                        <td>{{ deal.created_by.username }}</td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'interactions:deal_detail' deal.pk %}" class="btn btn-outline-info">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="{% url 'interactions:deal_update' deal.pk %}" class="btn btn-outline-warning">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-handshake fa-3x text-muted mb-3"></i>
+            <h4 class="text-muted">No Deals Found</h4>
+            <p class="text-muted">Start building your sales pipeline by creating your first deal.</p>
+            <a href="{% url 'interactions:deal_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus-circle me-1"></i> Create Deal
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

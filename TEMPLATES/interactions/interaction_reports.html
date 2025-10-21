@@ -1,0 +1,361 @@
+{% extends 'base.html' %}
+
+{% block title %}Interaction Reports - CRM{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fas fa-chart-bar me-2"></i>Interaction Reports</h1>
+    <a href="{% url 'interactions:interaction_list' %}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Back to Interactions
+    </a>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">
+            <i class="fas fa-filter me-2"></i>Report Filters
+        </h5>
+    </div>
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Date From</label>
+                <input type="date" class="form-control" name="date_from" value="{{ filters.date_from }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Date To</label>
+                <input type="date" class="form-control" name="date_to" value="{{ filters.date_to }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Interaction Type</label>
+                <select class="form-select" name="interaction_type">
+                    <option value="">All Types</option>
+                    <option value="call" {% if filters.interaction_type == 'call' %}selected{% endif %}>Phone Call</option>
+                    <option value="email" {% if filters.interaction_type == 'email' %}selected{% endif %}>Email</option>
+                    <option value="meeting" {% if filters.interaction_type == 'meeting' %}selected{% endif %}>Meeting</option>
+                    <option value="demo" {% if filters.interaction_type == 'demo' %}selected{% endif %}>Demo</option>
+                    <option value="other" {% if filters.interaction_type == 'other' %}selected{% endif %}>Other</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="fas fa-filter me-1"></i> Apply Filters
+                </button>
+                <a href="{% url 'interactions:interaction_reports' %}" class="btn btn-outline-secondary">
+                    <i class="fas fa-times me-1"></i> Clear
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Statistics Cards -->
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stats-card border-left-primary">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                            Total Interactions
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ interactions.count }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-comments fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stats-card border-left-success">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            Unique Customers
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                            {{ unique_customers_count }}
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-users fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stats-card border-left-info">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                            Team Members
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                            {{ unique_users_count }}
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-user-friends fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stats-card border-left-warning">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            This Month
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                            {{ this_month_count }}
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-calendar-alt fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Interaction Type Distribution -->
+    <div class="col-xl-6 col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-chart-pie me-1"></i>Interaction Type Distribution
+                </h6>
+            </div>
+            <div class="card-body">
+                {% if interaction_by_type %}
+                <div class="chart-pie pt-4 pb-2">
+                    <canvas id="interactionTypeChart" width="100%" height="150"></canvas>
+                </div>
+                <div class="mt-4 text-center small">
+                    {% for type in interaction_by_type %}
+                    <span class="mr-2">
+                        <i class="fas fa-circle text-{{ type.interaction_type }}"></i> 
+                        {{ type.get_interaction_type_display }} ({{ type.count }})
+                    </span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <p class="text-muted">No interaction data available for the selected filters.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Interactions by User -->
+    <div class="col-xl-6 col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-success">
+                    <i class="fas fa-user-chart me-1"></i>Interactions by Team Member
+                </h6>
+            </div>
+            <div class="card-body">
+                {% if interactions_by_user %}
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                                <th>Team Member</th>
+                                <th>Interactions</th>
+                                <th width="30%">Percentage</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user_stat in interactions_by_user %}
+                            <tr>
+                                <td>{{ user_stat.created_by__username }}</td>
+                                <td>{{ user_stat.count }}</td>
+                                <td>
+                                    <div class="progress">
+                                        <div class="progress-bar bg-success" role="progressbar" 
+                                             style="width: {% widthratio user_stat.count interactions.count 100 %}%"
+                                             aria-valuenow="{% widthratio user_stat.count interactions.count 100 %}" 
+                                             aria-valuemin="0" aria-valuemax="100">
+                                            {% widthratio user_stat.count interactions.count 100 %}%
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <p class="text-muted">No user data available.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Interactions Table -->
+<div class="card shadow mb-4">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+        <h6 class="m-0 font-weight-bold text-primary">
+            <i class="fas fa-table me-1"></i>Detailed Interactions
+        </h6>
+        <span class="badge bg-primary">{{ interactions.count }} interactions</span>
+    </div>
+    <div class="card-body">
+        {% if interactions %}
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover" id="dataTable" width="100%" cellspacing="0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Date</th>
+                        <th>Customer</th>
+                        <th>Type</th>
+                        <th>Subject</th>
+                        <th>Team Member</th>
+                        <th>Notes Preview</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for interaction in interactions %}
+                    <tr>
+                        <td>{{ interaction.interaction_date|date:"M d, Y H:i" }}</td>
+                        <td>
+                            <a href="{% url 'customers:customer_detail' interaction.customer.pk %}">
+                                {{ interaction.customer.name }}
+                            </a>
+                        </td>
+                        <td>
+                            <span class="badge 
+                                {% if interaction.interaction_type == 'call' %}bg-primary
+                                {% elif interaction.interaction_type == 'email' %}bg-success
+                                {% elif interaction.interaction_type == 'meeting' %}bg-warning
+                                {% elif interaction.interaction_type == 'demo' %}bg-info
+                                {% else %}bg-secondary{% endif %}">
+                                {{ interaction.get_interaction_type_display }}
+                            </span>
+                        </td>
+                        <td>{{ interaction.subject }}</td>
+                        <td>{{ interaction.created_by.username }}</td>
+                        <td>
+                            <small class="text-muted">
+                                {{ interaction.notes|truncatewords:10|default:"No notes" }}
+                            </small>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-chart-bar fa-3x text-muted mb-3"></i>
+            <h4 class="text-muted">No Interactions Found</h4>
+            <p class="text-muted">Try adjusting your filters or create some interactions first.</p>
+            <a href="{% url 'interactions:interaction_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus-circle me-1"></i> Create Interaction
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Export Options -->
+<div class="card shadow">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-info">
+            <i class="fas fa-download me-1"></i>Export Report
+        </h6>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <p class="mb-3">Export the current report data:</p>
+                <div class="btn-group">
+                    <button class="btn btn-outline-success" disabled>
+                        <i class="fas fa-file-csv me-1"></i> Export as CSV
+                    </button>
+                    <button class="btn btn-outline-danger" disabled>
+                        <i class="fas fa-file-pdf me-1"></i> Export as PDF
+                    </button>
+                </div>
+                <small class="text-muted d-block mt-2">Export functionality coming soon</small>
+            </div>
+            <div class="col-md-6">
+                <div class="alert alert-info">
+                    <h6><i class="fas fa-info-circle me-2"></i>Report Information</h6>
+                    <small>
+                        This report shows all interactions matching your current filters.
+                        Use the filters above to refine your data analysis.
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Interaction Type Chart
+        {% if interaction_by_type %}
+        var ctx = document.getElementById('interactionTypeChart').getContext('2d');
+        var interactionTypeChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: [
+                    {% for type in interaction_by_type %}
+                    '{{ type.get_interaction_type_display }}'{% if not forloop.last %},{% endif %}
+                    {% endfor %}
+                ],
+                datasets: [{
+                    data: [
+                        {% for type in interaction_by_type %}
+                        {{ type.count }}{% if not forloop.last %},{% endif %}
+                        {% endfor %}
+                    ],
+                    backgroundColor: [
+                        '#4e73df', '#1cc88a', '#f6c23e', '#36b9cc', '#858796'
+                    ],
+                    hoverBackgroundColor: [
+                        '#2e59d9', '#17a673', '#d4a017', '#2c9faf', '#6c757d'
+                    ],
+                }],
+            },
+            options: {
+                maintainAspectRatio: false,
+                tooltips: {
+                    backgroundColor: "rgb(255,255,255)",
+                    bodyFontColor: "#858796",
+                    borderColor: '#dddfeb',
+                    borderWidth: 1,
+                },
+                legend: {
+                    display: false
+                },
+                cutoutPercentage: 70,
+            },
+        });
+        {% endif %}
+    });
+</script>
+{% endblock %}
