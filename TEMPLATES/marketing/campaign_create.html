@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+
+{% block title %}Create Campaign{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Create New Campaign</h1>
+        <a href="{% url 'marketing:campaigns_list' %}" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
+            <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to Campaigns
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Campaign Details</h6>
+                </div>
+                <div class="card-body">
+                    {% if messages %}
+                    <div class="messages mb-4">
+                        {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                                <span aria-hidden="true">&times;</span>
+                            </button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <div class="form-group">
+                            <label for="name">Campaign Name *</label>
+                            <input type="text" class="form-control" id="name" name="name" required 
+                                   placeholder="Enter campaign name">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="description">Description</label>
+                            <textarea class="form-control" id="description" name="description" rows="4"
+                                      placeholder="Describe the purpose and goals of this campaign"></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="status">Status</label>
+                            <select class="form-control" id="status" name="status">
+                                <option value="draft">Draft</option>
+                                <option value="active">Active</option>
+                                <option value="paused">Paused</option>
+                                <option value="completed">Completed</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="target_audience">Target Audience (JSON)</label>
+                            <textarea class="form-control" id="target_audience" name="target_audience" rows="3"
+                                      placeholder='{"industry": "Technology", "location": "United States"}'></textarea>
+                            <small class="form-text text-muted">
+                                Define your target audience using JSON format
+                            </small>
+                        </div>
+
+                        <div class="form-group">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-save"></i> Create Campaign
+                            </button>
+                            <a href="{% url 'marketing:campaigns_list' %}" class="btn btn-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <!-- Help Card -->
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Campaign Tips</h6>
+                </div>
+                <div class="card-body">
+                    <h6>Best Practices:</h6>
+                    <ul class="small">
+                        <li>Use clear, descriptive names</li>
+                        <li>Define specific goals and KPIs</li>
+                        <li>Set up proper tracking from the start</li>
+                        <li>Test with small audiences first</li>
+                    </ul>
+                    
+                    <h6>Target Audience JSON:</h6>
+                    <pre class="small bg-light p-2"><code>{
+  "industry": "Technology",
+  "location": "United States",
+  "company_size": "50-200",
+  "interests": ["SaaS", "AI"]
+}</code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

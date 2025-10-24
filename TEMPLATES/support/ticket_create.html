@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+
+{% block title %}Create New Ticket{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Create New Support Ticket</h1>
+        <a href="{% url 'support:tickets_list' %}" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
+            <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to Tickets
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Ticket Information</h6>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        {% if messages %}
+                        <div class="messages mb-4">
+                            {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                                    <span aria-hidden="true">&times;</span>
+                                </button>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+
+                        <div class="form-group">
+                            <label for="subject">Subject *</label>
+                            <input type="text" class="form-control" id="subject" name="subject" required 
+                                   placeholder="Brief description of the issue">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="description">Description *</label>
+                            <textarea class="form-control" id="description" name="description" rows="6" required
+                                      placeholder="Detailed description of the issue..."></textarea>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="customer_name">Customer Name *</label>
+                                    <input type="text" class="form-control" id="customer_name" name="customer_name" required
+                                           value="{{ request.GET.customer_name|default:'' }}">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="customer_email">Customer Email *</label>
+                                    <input type="email" class="form-control" id="customer_email" name="customer_email" required
+                                           value="{{ request.GET.customer_email|default:'' }}">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="crm_contact_id">CRM Contact ID</label>
+                                    <input type="text" class="form-control" id="crm_contact_id" name="crm_contact_id"
+                                           value="{{ request.GET.crm_contact_id|default:'' }}"
+                                           placeholder="Optional - for CRM integration">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="priority">Priority</label>
+                                    <select class="form-control" id="priority" name="priority">
+                                        {% for priority_value, priority_label in ticket.PRIORITY_CHOICES %}
+                                        <option value="{{ priority_value }}">{{ priority_label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group form-check">
+                            <input type="checkbox" class="form-check-input" id="assign_to_me" name="assign_to_me" checked>
+                            <label class="form-check-label" for="assign_to_me">Assign this ticket to me</label>
+                        </div>
+
+                        <div class="form-group">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-plus-circle"></i> Create Ticket
+                            </button>
+                            <a href="{% url 'support:tickets_list' %}" class="btn btn-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <!-- Quick Help -->
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Quick Help</h6>
+                </div>
+                <div class="card-body">
+                    <p><strong>Subject:</strong> Be specific but concise about the issue.</p>
+                    <p><strong>Description:</strong> Include all relevant details:</p>
+                    <ul>
+                        <li>Steps to reproduce</li>
+                        <li>Error messages</li>
+                        <li>Expected vs actual behavior</li>
+                        <li>Environment details</li>
+                    </ul>
+                    <p><strong>CRM Contact ID:</strong> Link to CRM for customer history and automated alerts.</p>
+                </div>
+            </div>
+
+            <!-- Priority Guide -->
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Priority Guide</h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <span class="badge badge-danger">Urgent</span>
+                        <small class="text-muted"> - System down, critical business impact</small>
+                    </div>
+                    <div class="mb-3">
+                        <span class="badge badge-warning">High</span>
+                        <small class="text-muted"> - Major feature broken, significant impact</small>
+                    </div>
+                    <div class="mb-3">
+                        <span class="badge badge-info">Medium</span>
+                        <small class="text-muted"> - Minor issue, workaround available</small>
+                    </div>
+                    <div class="mb-3">
+                        <span class="badge badge-secondary">Low</span>
+                        <small class="text-muted"> - Cosmetic, enhancement request</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

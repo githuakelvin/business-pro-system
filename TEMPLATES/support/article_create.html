@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>Create Knowledge Base Article</h2>
+    <form method="post">
+        {% csrf_token %}
+
+        <div class="mb-3">
+            <label for="title" class="form-label">Title:</label>
+            <input type="text" name="title" id="title" class="form-control" required>
+        </div>
+
+        <div class="mb-3">
+            <label for="content" class="form-label">Content:</label>
+            <textarea name="content" id="content" rows="5" class="form-control" required></textarea>
+        </div>
+
+        <div class="mb-3">
+            <label for="category" class="form-label">Category:</label>
+            <input type="text" name="category" id="category" class="form-control">
+        </div>
+
+        <div class="form-check mb-3">
+            <input type="checkbox" name="is_published" id="is_published" class="form-check-input">
+            <label for="is_published" class="form-check-label">Publish now</label>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Create Article</button>
+    </form>
+</div>
+{% endblock %}

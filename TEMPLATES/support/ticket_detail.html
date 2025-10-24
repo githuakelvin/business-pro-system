@@ -1,0 +1,263 @@
+{% extends 'base.html' %}
+
+{% block title %}Ticket {{ ticket.ticket_number }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-8">
+            <!-- Ticket Conversation -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5>Conversation</h5>
+                    <div>
+                        <span class="badge badge-{{ ticket.priority }} mr-2">{{ ticket.get_priority_display }}</span>
+                        <span class="badge badge-{{ ticket.status }}">{{ ticket.get_status_display }}</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Original Ticket -->
+                    <div class="message original-ticket mb-4">
+                        <div class="message-header d-flex justify-content-between">
+                            <strong>{{ ticket.customer_name }} (Customer)</strong>
+                            <small class="text-muted">{{ ticket.created_at|date:"M d, Y H:i" }}</small>
+                        </div>
+                        <div class="message-body mt-2">
+                            <h6>{{ ticket.subject }}</h6>
+                            <p>{{ ticket.description }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Activity Timeline -->
+                    {% for activity in activities %}
+                    <div class="message activity mb-3">
+                        <div class="message-header d-flex justify-content-between">
+                            <strong>{{ activity.user.get_full_name|default:activity.user.username }}</strong>
+                            <small class="text-muted">{{ activity.created_at|date:"M d, Y H:i" }}</small>
+                        </div>
+                        <div class="message-body mt-2">
+                            <p>{{ activity.description }}</p>
+                            <small class="text-muted">{{ activity.get_activity_type_display }}</small>
+                        </div>
+                    </div>
+                    {% endfor %}
+
+                    <!-- Add Note Form -->
+                    <div class="add-note mt-4">
+                        <form id="addNoteForm">
+                            {% csrf_token %}
+                            <div class="form-group">
+                                <label for="noteText">Add Note</label>
+                                <textarea class="form-control" id="noteText" rows="3" required></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Add Note</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <!-- Ticket Information -->
+            <div class="card">
+                <div class="card-header">
+                    <h5>Ticket Information</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless">
+                        <tr>
+                            <th>Ticket #:</th>
+                            <td>{{ ticket.ticket_number }}</td>
+                        </tr>
+                        <tr>
+                            <th>Customer:</th>
+                            <td>{{ ticket.customer_name }}</td>
+                        </tr>
+                        <tr>
+                            <th>Email:</th>
+                            <td>{{ ticket.customer_email }}</td>
+                        </tr>
+                        <tr>
+                            <th>Assigned To:</th>
+                            <td>
+                                {% if ticket.assigned_agent %}
+                                {{ ticket.assigned_agent.get_full_name }}
+                                {% else %}
+                                <span class="text-muted">Unassigned</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>CRM Contact ID:</th>
+                            <td>
+                                {% if ticket.crm_contact_id %}
+                                <a href="{% url 'crm:contact_detail' ticket.crm_contact_id %}" class="btn btn-sm btn-outline-primary">
+                                    View in CRM
+                                </a>
+                                {% else %}
+                                <span class="text-muted">Not linked</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Ticket Actions -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5>Ticket Actions</h5>
+                </div>
+                <div class="card-body">
+                    <!-- Status Update -->
+                    <div class="form-group">
+                        <label>Update Status</label>
+                        <select class="form-control" id="statusSelect">
+                            {% for status_value, status_label in ticket.STATUS_CHOICES %}
+                            <option value="{{ status_value }}" {% if ticket.status == status_value %}selected{% endif %}>
+                                {{ status_label }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <button class="btn btn-sm btn-primary mt-2 w-100" onclick="updateStatus()">Update Status</button>
+                    </div>
+
+                    <!-- Priority Update -->
+                    <div class="form-group">
+                        <label>Update Priority</label>
+                        <select class="form-control" id="prioritySelect">
+                            {% for priority_value, priority_label in ticket.PRIORITY_CHOICES %}
+                            <option value="{{ priority_value }}" {% if ticket.priority == priority_value %}selected{% endif %}>
+                                {{ priority_label }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <button class="btn btn-sm btn-warning mt-2 w-100" onclick="updatePriority()">Update Priority</button>
+                    </div>
+
+                    <!-- Quick Actions -->
+                    <hr>
+                    <div class="btn-group-vertical w-100">
+                        {% if ticket.crm_contact_id %}
+                        <button class="btn btn-info mb-2" onclick="viewCustomerHistory()">Customer History</button>
+                        {% endif %}
+                        <button class="btn btn-success mb-2" onclick="markResolved()">Mark Resolved</button>
+                        <button class="btn btn-danger" onclick="closeTicket()">Close Ticket</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Customer History (if available) -->
+            {% if customer_data %}
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5>Customer History</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Orders:</strong> {{ customer_data.purchase_history|length }}</p>
+                    <p><strong>Previous Tickets:</strong> {{ customer_data.support_tickets|length }}</p>
+                    <button class="btn btn-sm btn-outline-primary w-100" data-toggle="modal" data-target="#customerModal">
+                        View Full History
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Customer History Modal -->
+<div class="modal fade" id="customerModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Customer History</h5>
+                <button type="button" class="close" data-dismiss="modal">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <!-- Customer history content would go here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('addNoteForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const noteText = document.getElementById('noteText').value;
+    
+    fetch(`/support/api/tickets/{{ ticket.id }}/add-note/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}',
+        },
+        body: JSON.stringify({note: noteText})
+    }).then(response => response.json())
+      .then(data => {
+          if (data.success) {
+              location.reload();
+          }
+      });
+});
+
+function updateStatus() {
+    const newStatus = document.getElementById('statusSelect').value;
+    
+    fetch(`/support/api/tickets/{{ ticket.id }}/update-status/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}',
+        },
+        body: JSON.stringify({status: newStatus})
+    }).then(response => response.json())
+      .then(data => {
+          if (data.success) {
+              location.reload();
+          }
+      });
+}
+
+function updatePriority() {
+    const newPriority = document.getElementById('prioritySelect').value;
+    // Similar implementation to updateStatus
+}
+
+function markResolved() {
+    fetch(`/support/api/tickets/{{ ticket.id }}/update-status/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}',
+        },
+        body: JSON.stringify({status: 'resolved'})
+    }).then(response => response.json())
+      .then(data => {
+          if (data.success) {
+              location.reload();
+          }
+      });
+}
+</script>
+
+<style>
+.message {
+    border-left: 4px solid #007bff;
+    padding-left: 15px;
+}
+.message.original-ticket {
+    border-left-color: #28a745;
+}
+.message.activity {
+    border-left-color: #6c757d;
+}
+.message-header {
+    border-bottom: 1px solid #e9ecef;
+    padding-bottom: 5px;
+}
+</style>
+{% endblock %}

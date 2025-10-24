@@ -1,0 +1,249 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Support Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Statistics Cards -->
+    <div class="row">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-primary shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                Total Tickets
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_tickets }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-ticket-alt fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-warning shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                Open Tickets
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ open_tickets }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-exclamation-circle fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-danger shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">
+                                High Priority
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ high_priority_tickets }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-flag fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-success shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                Resolved Today
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ resolved_today }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-check-circle fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Recent Tickets -->
+        <div class="col-lg-8">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                    <h6 class="m-0 font-weight-bold text-primary">Recent Tickets</h6>
+                    <a href="{% url 'support:tickets_list' %}" class="btn btn-sm btn-primary">View All</a>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-bordered" id="recentTickets" width="100%" cellspacing="0">
+                            <thead>
+                                <tr>
+                                    <th>Ticket #</th>
+                                    <th>Subject</th>
+                                    <th>Customer</th>
+                                    <th>Priority</th>
+                                    <th>Status</th>
+                                    <th>Created</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for ticket in recent_tickets %}
+                                <tr>
+                                    <td>{{ ticket.ticket_number }}</td>
+                                    <td>{{ ticket.subject|truncatewords:5 }}</td>
+                                    <td>{{ ticket.customer_name }}</td>
+                                    <td>
+                                        <span class="badge badge-{{ ticket.priority }}">
+                                            {{ ticket.get_priority_display }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-{{ ticket.status }}">
+                                            {{ ticket.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td>{{ ticket.created_at|timesince }} ago</td>
+                                    <td>
+                                        <a href="{% url 'support:ticket_detail' ticket.id %}" class="btn btn-sm btn-info">
+                                            <i class="fas fa-eye"></i> View
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="7" class="text-center">No tickets found</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions & Stats -->
+        <div class="col-lg-4">
+            <!-- Quick Actions -->
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Quick Actions</h6>
+                </div>
+                <div class="card-body">
+                    <a href="{% url 'support:ticket_create' %}" class="btn btn-primary btn-block mb-3">
+                        <i class="fas fa-plus-circle"></i> Create New Ticket
+                    </a>
+                    <a href="{% url 'support:knowledge_base' %}" class="btn btn-success btn-block mb-3">
+                        <i class="fas fa-book"></i> Knowledge Base
+                    </a>
+                    <a href="{% url 'support:tickets_list' %}?status=open" class="btn btn-warning btn-block mb-3">
+                        <i class="fas fa-list"></i> View Open Tickets
+                    </a>
+                </div>
+            </div>
+
+            <!-- Knowledge Base Stats -->
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Knowledge Base</h6>
+                </div>
+                <div class="card-body">
+                    <div class="text-center">
+                        <h4 class="text-gray-800">{{ kb_articles_count }}</h4>
+                        <p class="mb-0">Total Articles</p>
+                    </div>
+                    <hr>
+                    {% if most_viewed_article %}
+                    <p><strong>Most Viewed:</strong><br>
+                    {{ most_viewed_article.title|truncatewords:8 }}</p>
+                    {% endif %}
+                    <a href="{% url 'support:article_create' %}" class="btn btn-outline-primary btn-sm btn-block">
+                        <i class="fas fa-plus"></i> Add New Article
+                    </a>
+                </div>
+            </div>
+
+            <!-- Customer Lookup -->
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Customer Lookup</h6>
+                </div>
+                <div class="card-body">
+                    <div class="input-group">
+                        <input type="text" id="customerSearch" class="form-control" placeholder="Enter CRM Contact ID">
+                        <div class="input-group-append">
+                            <button class="btn btn-outline-primary" type="button" onclick="searchCustomer()">
+                                <i class="fas fa-search"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="customerResults" class="mt-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function searchCustomer() {
+    const contactId = document.getElementById('customerSearch').value;
+    if (!contactId) {
+        alert('Please enter a CRM Contact ID');
+        return;
+    }
+
+    // Show loading
+    const resultsDiv = document.getElementById('customerResults');
+    resultsDiv.innerHTML = '<div class="text-center"><i class="fas fa-spinner fa-spin"></i> Searching...</div>';
+
+    fetch(`/support/api/customer/${contactId}/`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.crm_info) {
+                resultsDiv.innerHTML = `
+                    <div class="alert alert-info">
+                        <h6><i class="fas fa-user"></i> ${data.crm_info.first_name || ''} ${data.crm_info.last_name || ''}</h6>
+                        <p class="mb-1"><strong>Email:</strong> ${data.crm_info.email || 'N/A'}</p>
+                        <p class="mb-1"><strong>Company:</strong> ${data.crm_info.company || 'N/A'}</p>
+                        <p class="mb-1"><strong>Orders:</strong> ${data.purchase_history ? data.purchase_history.length : 0}</p>
+                        <p class="mb-1"><strong>Support Tickets:</strong> ${data.support_tickets ? data.support_tickets.length : 0}</p>
+                        <hr>
+                        <button class="btn btn-sm btn-primary" onclick="createTicketForCustomer('${contactId}', '${data.crm_info.first_name || ''} ${data.crm_info.last_name || ''}', '${data.crm_info.email || ''}')">
+                            Create Ticket
+                        </button>
+                    </div>
+                `;
+            } else {
+                resultsDiv.innerHTML = '<div class="alert alert-warning">Customer not found in CRM</div>';
+            }
+        })
+        .catch(error => {
+            resultsDiv.innerHTML = '<div class="alert alert-danger">Error searching for customer</div>';
+            console.error('Error:', error);
+        });
+}
+
+function createTicketForCustomer(contactId, customerName, customerEmail) {
+    // Redirect to ticket creation with pre-filled data
+    const url = `{% url 'support:ticket_create' %}?crm_contact_id=${contactId}&customer_name=${encodeURIComponent(customerName)}&customer_email=${encodeURIComponent(customerEmail)}`;
+    window.location.href = url;
+}
+</script>
+{% endblock %}

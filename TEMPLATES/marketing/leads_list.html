@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+
+{% block title %}Marketing Leads{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Marketing Leads</h1>
+        <a href="{% url 'marketing:dashboard' %}" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
+            <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to Dashboard
+        </a>
+    </div>
+
+    <!-- Filters -->
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <form method="get" class="form-inline">
+                <div class="form-group mr-3 mb-2">
+                    <label for="status" class="mr-2">Status:</label>
+                    <select name="status" id="status" class="form-control form-control-sm">
+                        <option value="">All Statuses</option>
+                        <option value="new" {% if status_filter == 'new' %}selected{% endif %}>New</option>
+                        <option value="contacted" {% if status_filter == 'contacted' %}selected{% endif %}>Contacted</option>
+                        <option value="qualified" {% if status_filter == 'qualified' %}selected{% endif %}>Qualified</option>
+                        <option value="converted" {% if status_filter == 'converted' %}selected{% endif %}>Converted</option>
+                    </select>
+                </div>
+                <div class="form-group mr-3 mb-2">
+                    <input type="text" name="q" class="form-control form-control-sm" placeholder="Search leads..." value="{{ search_query }}">
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm mb-2">
+                    <i class="fas fa-filter"></i> Filter
+                </button>
+                <a href="{% url 'marketing:leads_list' %}" class="btn btn-secondary btn-sm mb-2 ml-2">
+                    Clear
+                </a>
+            </form>
+        </div>
+    </div>
+
+    <!-- Leads Table -->
+    <div class="card shadow">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover" id="leadsTable">
+                    <thead class="thead-light">
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Company</th>
+                            <th>Phone</th>
+                            <th>Status</th>
+                            <th>Source</th>
+                            <th>Created</th>
+                            <th>CRM Contact</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for lead in leads %}
+                        <tr>
+                            <td>
+                                <strong>{{ lead.first_name }} {{ lead.last_name }}</strong>
+                            </td>
+                            <td>{{ lead.email }}</td>
+                            <td>{{ lead.company|default:"-" }}</td>
+                            <td>{{ lead.phone|default:"-" }}</td>
+                            <td>
+                                <span class="badge badge-{{ lead.status }}">
+                                    {{ lead.get_status_display }}
+                                </span>
+                            </td>
+                            <td>{{ lead.source|default:"-" }}</td>
+                            <td>{{ lead.created_at|date:"M d, Y" }}</td>
+                            <td>
+                                {% if lead.crm_contact_id %}
+                                <span class="badge badge-success">Linked</span>
+                                {% else %}
+                                <span class="badge badge-secondary">Not Linked</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'marketing:lead_detail' lead.id %}" class="btn btn-info" title="View">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    {% if lead.status != 'qualified' %}
+                                    <button class="btn btn-success" title="Qualify" onclick="qualifyLead({{ lead.id }})">
+                                        <i class="fas fa-check"></i>
+                                    </button>
+                                    {% endif %}
+                                    {% if lead.status != 'converted' %}
+                                    <button class="btn btn-primary" title="Convert" onclick="convertLead({{ lead.id }})">
+                                        <i class="fas fa-user-check"></i>
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center py-4">
+                                <i class="fas fa-users fa-2x text-gray-300 mb-2"></i><br>
+                                No leads found
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function qualifyLead(leadId) {
+    if (confirm('Mark this lead as qualified?')) {
+        fetch(`/marketing/api/leads/${leadId}/qualify/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Error: ' + data.error);
+            }
+        });
+    }
+}
+
+function convertLead(leadId) {
+    if (confirm('Convert this lead to customer?')) {
+        fetch(`/marketing/api/leads/${leadId}/convert/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Error: ' + data.error);
+            }
+        });
+    }
+}
+
+// Initialize DataTable if we have leads
+{% if leads %}
+$(document).ready(function() {
+    $('#leadsTable').DataTable({
+        pageLength: 25,
+        order: [[6, 'desc']] // Sort by created date descending
+    });
+});
+{% endif %}
+</script>
+{% endblock %}

@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+
+{% block title %}Create Web Form{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Create Web Form</h1>
+        <a href="{% url 'marketing:forms_list' %}" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
+            <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to Forms
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Form Details</h6>
+                </div>
+                <div class="card-body">
+                    {% if messages %}
+                    <div class="messages mb-4">
+                        {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                                <span aria-hidden="true">&times;</span>
+                            </button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <div class="form-group">
+                            <label for="name">Form Name *</label>
+                            <input type="text" class="form-control" id="name" name="name" required 
+                                   placeholder="Enter form name (e.g., Contact Us, Demo Request)">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="redirect_url">Redirect URL</label>
+                            <input type="url" class="form-control" id="redirect_url" name="redirect_url"
+                                   placeholder="https://example.com/thank-you">
+                            <small class="form-text text-muted">
+                                URL to redirect users after form submission (optional)
+                            </small>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Form Fields (JSON)</label>
+                            <textarea class="form-control" id="fields" name="fields" rows="6" required>[
+  {"name": "first_name", "type": "text", "label": "First Name", "required": true},
+  {"name": "last_name", "type": "text", "label": "Last Name", "required": true},
+  {"name": "email", "type": "email", "label": "Email", "required": true},
+  {"name": "company", "type": "text", "label": "Company", "required": false},
+  {"name": "phone", "type": "tel", "label": "Phone", "required": false}
+]</textarea>
+                            <small class="form-text text-muted">
+                                Define form fields using JSON format
+                            </small>
+                        </div>
+
+                        <div class="form-group form-check">
+                            <input type="checkbox" class="form-check-input" id="is_active" name="is_active" checked>
+                            <label class="form-check-label" for="is_active">Activate this form immediately</label>
+                        </div>
+
+                        <div class="form-group">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-save"></i> Create Form
+                            </button>
+                            <a href="{% url 'marketing:forms_list' %}" class="btn btn-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <!-- Field Configuration Help -->
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Field Configuration</h6>
+                </div>
+                <div class="card-body">
+                    <h6>Field Properties:</h6>
+                    <ul class="small">
+                        <li><strong>name</strong>: Field identifier (no spaces)</li>
+                        <li><strong>type</strong>: Input type (text, email, tel, etc.)</li>
+                        <li><strong>label</strong>: Display label for the field</li>
+                        <li><strong>required</strong>: true/false</li>
+                    </ul>
+                    
+                    <h6>Example JSON:</h6>
+                    <pre class="small bg-light p-2"><code>[
+  {
+    "name": "first_name",
+    "type": "text", 
+    "label": "First Name",
+    "required": true
+  },
+  {
+    "name": "email",
+    "type": "email",
+    "label": "Email Address", 
+    "required": true
+  }
+]</code></pre>
+                </div>
+            </div>
+
+            <!-- Preview Card -->
+            <div class="card shadow mt-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Form Preview</h6>
+                </div>
+                <div class="card-body">
+                    <div class="border rounded p-3 bg-light">
+                        <h6 class="text-muted">Form Preview</h6>
+                        <div class="mb-2">
+                            <label class="small">First Name *</label>
+                            <input type="text" class="form-control form-control-sm" disabled>
+                        </div>
+                        <div class="mb-2">
+                            <label class="small">Last Name *</label>
+                            <input type="text" class="form-control form-control-sm" disabled>
+                        </div>
+                        <div class="mb-2">
+                            <label class="small">Email *</label>
+                            <input type="email" class="form-control form-control-sm" disabled>
+                        </div>
+                        <button class="btn btn-primary btn-sm btn-block" disabled>Submit</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,219 @@
+{% extends 'base.html' %}
+
+{% block title %}Lead Details - {{ lead.email }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Lead Details</h1>
+        <a href="{% url 'marketing:leads_list' %}" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
+            <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to Leads
+        </a>
+    </div>
+
+    <div class="row">
+        <!-- Lead Information -->
+        <div class="col-lg-4">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Lead Information</h6>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless">
+                        <tr>
+                            <th>Name:</th>
+                            <td>{{ lead.first_name }} {{ lead.last_name }}</td>
+                        </tr>
+                        <tr>
+                            <th>Email:</th>
+                            <td>{{ lead.email }}</td>
+                        </tr>
+                        <tr>
+                            <th>Phone:</th>
+                            <td>{{ lead.phone|default:"Not provided" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Company:</th>
+                            <td>{{ lead.company|default:"Not provided" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Status:</th>
+                            <td>
+                                <span class="badge badge-{{ lead.status }}">
+                                    {{ lead.get_status_display }}
+                                </span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Source:</th>
+                            <td>{{ lead.source|default:"Unknown" }}</td>
+                        </tr>
+                        <tr>
+                            <th>CRM Contact:</th>
+                            <td>
+                                {% if lead.crm_contact_id %}
+                                <span class="badge badge-success">Linked</span>
+                                {% else %}
+                                <span class="badge badge-warning">Not Linked</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Created:</th>
+                            <td>{{ lead.created_at|date:"M d, Y H:i" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Last Updated:</th>
+                            <td>{{ lead.updated_at|date:"M d, Y H:i" }}</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Quick Actions</h6>
+                </div>
+                <div class="card-body">
+                    <div class="btn-group-vertical w-100">
+                        {% if lead.status != 'qualified' %}
+                        <button class="btn btn-success mb-2" onclick="qualifyLead({{ lead.id }})">
+                            <i class="fas fa-check"></i> Mark as Qualified
+                        </button>
+                        {% endif %}
+                        {% if lead.status != 'converted' %}
+                        <button class="btn btn-primary mb-2" onclick="convertLead({{ lead.id }})">
+                            <i class="fas fa-user-check"></i> Convert to Customer
+                        </button>
+                        {% endif %}
+                        <a href="mailto:{{ lead.email }}" class="btn btn-info mb-2">
+                            <i class="fas fa-envelope"></i> Send Email
+                        </a>
+                        <button class="btn btn-warning" onclick="window.history.back()">
+                            <i class="fas fa-arrow-left"></i> Go Back
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Activity Timeline -->
+        <div class="col-lg-8">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="m-0 font-weight-bold text-primary">Activity Timeline</h6>
+                    <span class="badge badge-primary">{{ activities.count }} activities</span>
+                </div>
+                <div class="card-body">
+                    <div class="timeline">
+                        {% for activity in activities %}
+                        <div class="timeline-item mb-4">
+                            <div class="timeline-marker bg-{{ activity.activity_type }}"></div>
+                            <div class="timeline-content">
+                                <div class="d-flex justify-content-between">
+                                    <h6 class="font-weight-bold text-{{ activity.activity_type }}">
+                                        {{ activity.get_activity_type_display }}
+                                    </h6>
+                                    <small class="text-muted">{{ activity.created_at|timesince }} ago</small>
+                                </div>
+                                <p class="mb-1 text-muted">
+                                    {% if activity.details %}
+                                        {{ activity.details }}
+                                    {% else %}
+                                        No additional details
+                                    {% endif %}
+                                </p>
+                                <small class="text-muted">{{ activity.created_at|date:"M d, Y H:i" }}</small>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-history fa-2x text-gray-300 mb-2"></i>
+                            <p class="text-muted">No activities recorded yet</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function qualifyLead(leadId) {
+    if (confirm('Mark this lead as qualified?')) {
+        fetch(`/marketing/api/leads/${leadId}/qualify/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Error: ' + data.error);
+            }
+        });
+    }
+}
+
+function convertLead(leadId) {
+    if (confirm('Convert this lead to customer?')) {
+        fetch(`/marketing/api/leads/${leadId}/convert/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Error: ' + data.error);
+            }
+        });
+    }
+}
+</script>
+
+<style>
+.timeline {
+    position: relative;
+    padding-left: 30px;
+}
+
+.timeline-item {
+    position: relative;
+}
+
+.timeline-marker {
+    position: absolute;
+    left: -30px;
+    top: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #007bff;
+}
+
+.timeline-marker.bg-form_submit { background: #28a745; }
+.timeline-marker.bg-email_open { background: #17a2b8; }
+.timeline-marker.bg-email_click { background: #ffc107; }
+.timeline-marker.bg-page_visit { background: #6c757d; }
+
+.timeline-content {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 5px;
+    border-left: 3px solid #007bff;
+}
+</style>
+{% endblock %}

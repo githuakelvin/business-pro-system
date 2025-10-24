@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+
+{% block title %}Knowledge Base{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Knowledge Base</h1>
+        <a href="{% url 'support:article_create' %}" class="d-none d-sm-inline-block btn btn-sm btn-primary shadow-sm">
+            <i class="fas fa-plus-circle fa-sm text-white-50"></i> Create Article
+        </a>
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-body">
+                    <form method="get" class="form-inline">
+                        <div class="form-group mr-3 mb-2">
+                            <input type="text" name="q" class="form-control" placeholder="Search articles..." value="{{ search_query }}">
+                        </div>
+                        <div class="form-group mr-3 mb-2">
+                            <select name="category" class="form-control">
+                                <option value="">All Categories</option>
+                                {% for category in categories %}
+                                <option value="{{ category }}" {% if category_filter == category %}selected{% endif %}>
+                                    {{ category }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary mb-2">
+                            <i class="fas fa-search"></i> Search
+                        </button>
+                        <a href="{% url 'support:knowledge_base' %}" class="btn btn-secondary mb-2 ml-2">
+                            Clear
+                        </a>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        {% for article in articles %}
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <a href="{% url 'support:article_detail' article.id %}">{{ article.title }}</a>
+                    </h5>
+                    <h6 class="card-subtitle mb-2 text-muted">
+                        <span class="badge badge-info">{{ article.category }}</span>
+                    </h6>
+                    <p class="card-text">
+                        {{ article.content|truncatewords:30 }}
+                    </p>
+                </div>
+                <div class="card-footer">
+                    <small class="text-muted">
+                        Created by {{ article.created_by.get_full_name|default:article.created_by.username }} 
+                        on {{ article.created_at|date:"M d, Y" }}
+                    </small>
+                    <br>
+                    <small class="text-muted">
+                        <i class="fas fa-eye"></i> {{ article.view_count }} views
+                    </small>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-body text-center py-5">
+                    <i class="fas fa-book fa-3x text-gray-300 mb-3"></i>
+                    <h4>No articles found</h4>
+                    <p class="text-muted">
+                        {% if search_query or category_filter %}
+                        Try adjusting your search criteria
+                        {% else %}
+                        No knowledge base articles have been created yet.
+                        {% endif %}
+                    </p>
+                    <a href="{% url 'support:article_create' %}" class="btn btn-primary">
+                        <i class="fas fa-plus-circle"></i> Create First Article
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

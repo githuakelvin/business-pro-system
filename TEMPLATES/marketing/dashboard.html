@@ -1,0 +1,212 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Marketing Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Marketing Dashboard</h1>
+        <div>
+            <a href="{% url 'marketing:campaign_create' %}" class="d-none d-sm-inline-block btn btn-sm btn-primary shadow-sm">
+                <i class="fas fa-plus fa-sm text-white-50"></i> New Campaign
+            </a>
+            <a href="{% url 'marketing:form_create' %}" class="d-none d-sm-inline-block btn btn-sm btn-success shadow-sm ml-2">
+                <i class="fas fa-window-maximize fa-sm text-white-50"></i> New Form
+            </a>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-primary shadow h-100 py-2 stats-card">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                Total Leads
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_leads }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-users fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-success shadow h-100 py-2 stats-card">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                Converted Leads
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ converted_leads }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-check-circle fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2 stats-card">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                Active Campaigns
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ active_campaigns }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-bullhorn fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-warning shadow h-100 py-2 stats-card">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                Today's Submissions
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ form_submissions_today }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-envelope fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Recent Leads -->
+        <div class="col-lg-8">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                    <h6 class="m-0 font-weight-bold text-primary">Recent Leads</h6>
+                    <a href="{% url 'marketing:leads_list' %}" class="btn btn-sm btn-primary">View All</a>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-bordered" width="100%" cellspacing="0">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>Status</th>
+                                    <th>Source</th>
+                                    <th>Created</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for lead in recent_leads %}
+                                <tr>
+                                    <td>{{ lead.first_name }} {{ lead.last_name }}</td>
+                                    <td>{{ lead.email }}</td>
+                                    <td>
+                                        <span class="badge badge-{{ lead.status }}">
+                                            {{ lead.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td>{{ lead.source|default:"-" }}</td>
+                                    <td>{{ lead.created_at|date:"M d, Y" }}</td>
+                                    <td>
+                                        <a href="{% url 'marketing:lead_detail' lead.id %}" class="btn btn-sm btn-info">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" class="text-center py-4">
+                                        <i class="fas fa-users fa-2x text-gray-300 mb-2"></i><br>
+                                        No leads found
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Campaigns & Quick Stats -->
+        <div class="col-lg-4">
+            <!-- Active Campaigns -->
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Active Campaigns</h6>
+                </div>
+                <div class="card-body">
+                    {% for campaign in active_campaigns_list %}
+                    <div class="mb-3 p-3 border-left-primary border-left-3">
+                        <h6 class="font-weight-bold">{{ campaign.name }}</h6>
+                        <p class="small text-muted mb-1">{{ campaign.description|truncatewords:10 }}</p>
+                        <div class="progress mb-2">
+                            <div class="progress-bar bg-primary" style="width: 65%"></div>
+                        </div>
+                        <small class="text-muted">65% Complete • 245 Leads</small>
+                    </div>
+                    {% empty %}
+                    <p class="text-muted text-center">No active campaigns</p>
+                    {% endfor %}
+                    <a href="{% url 'marketing:campaigns_list' %}" class="btn btn-outline-primary btn-sm btn-block">
+                        View All Campaigns
+                    </a>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Quick Actions</h6>
+                </div>
+                <div class="card-body">
+                    <a href="{% url 'marketing:leads_list' %}" class="btn btn-primary btn-block mb-2">
+                        <i class="fas fa-users"></i> Manage Leads
+                    </a>
+                    <a href="{% url 'marketing:campaigns_list' %}" class="btn btn-success btn-block mb-2">
+                        <i class="fas fa-bullhorn"></i> View Campaigns
+                    </a>
+                    <a href="{% url 'marketing:forms_list' %}" class="btn btn-info btn-block">
+                        <i class="fas fa-window-restore"></i> Web Forms
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Add any dashboard-specific JavaScript here
+    document.addEventListener('DOMContentLoaded', function() {
+        // Animate stats cards
+        const statsCards = document.querySelectorAll('.stats-card');
+        statsCards.forEach((card, index) => {
+            setTimeout(() => {
+                card.style.transform = 'translateY(0)';
+                card.style.opacity = '1';
+            }, index * 200);
+        });
+    });
+</script>
+{% endblock %}

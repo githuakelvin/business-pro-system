@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}Orders{% endblock %}
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Orders</h1>
+        <a href="{% url 'ERP:order_create' %}" class="d-none d-sm-inline-block btn btn-sm btn-primary shadow-sm">
+            <i class="fas fa-plus fa-sm text-white-50"></i> Create Order
+        </a>
+    </div>
+
+    <div class="card shadow">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead><tr><th>Order #</th><th>Customer</th><th>Date</th><th>Status</th><th>Amount</th><th>CRM Deal</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        {% for order in orders %}
+                        <tr>
+                            <td>{{ order.order_number }}</td>
+                            <td>{{ order.customer.name }}</td>
+                            <td>{{ order.order_date|date:"M d, Y" }}</td>
+                            <td><span class="badge badge-{{ order.status }}">{{ order.get_status_display }}</span></td>
+                            <td>${{ order.total_amount }}</td>
+                            <td>{% if order.crm_deal_id %}<span class="badge badge-info">Linked</span>{% else %}<span class="badge badge-secondary">No</span>{% endif %}</td>
+                            <td><a href="{% url 'erp:order_detail' order.id %}" class="btn btn-sm btn-info">View</a></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

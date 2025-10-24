@@ -17,6 +17,9 @@ from django.contrib import admin
 from django.urls import path, include, re_path
 from django.views.generic import RedirectView
 from django.contrib.auth import views as auth_views
+from api.auth_views import register_user,custom_login
+from django.shortcuts import redirect
+
 
 # Swagger imports
 from rest_framework import permissions
@@ -41,21 +44,27 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('customers/', include('customers.urls')),
     path('interactions/', include('interactions.urls')),
-    
+    path('marketing/', include('marketing.urls')),  
+    path('ERP/', include('ERP.urls')),
+    path('support/', include('support.urls')),
     # API URLs
     path('api/v1/', include('api.urls')),
-    
+    path('account/', include('account.urls')), 
     # Authentication URLs
-    path('accounts/login/', auth_views.LoginView.as_view(
-        template_name='registration/login.html'
-    ), name='login'),
-    path('accounts/logout/', auth_views.LogoutView.as_view(), name='logout'),
+    #path('accounts/register/', auth_views.register_view(
+     #   template_name='registration/register.html'
+    #), name='register'),
+    #path('accounts/register/', register_view, name='register'),
+    #path('accounts/login/',auth_views.LoginView.as_view(), name="login"),
+    #path('accounts/logout/', auth_views.LogoutView.as_view(), name='logout'),
     
     # API Documentation URLs
     re_path(r'^api/docs(?P<format>\.json|\.yaml)$', schema_view.without_ui(cache_timeout=0), name='schema-json'),
     path('api/docs/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
     path('api/redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='schema-redoc'),
     
-    path('', RedirectView.as_view(pattern_name='interactions:dashboard')),
+   # path('', RedirectView.as_view(pattern_name='interactions:dashboard')),
+   # path('', RedirectView.as_view(url='account/login/'), name='login'),
+   path('', lambda request: redirect('account:login')),
 ]
 

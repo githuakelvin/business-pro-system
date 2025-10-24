@@ -38,14 +38,27 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'api',
+    'ERP',
+    'support',
+    'marketing',
     'customers',
     'interactions',
+    'django_filters',
     'rest_framework',
     'rest_framework.authtoken',
     'corsheaders',
     'drf_yasg',
 ]
+  
+# Integration settings
+CRM_BASE_URL = 'https://your-crm-domain.com'
+ERP_BASE_URL = 'https://your-ERP-domain.com'
+CRM_API_KEY = 'your-crm-api-key'
 
+# Celery for async tasks (recommended)
+CELERY_BROKER_URL = 'redis://localhost:6379'
+CELERY_RESULT_BACKEND = 'redis://localhost:6379'  
+  
 # REST Framework configuration
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
@@ -60,6 +73,8 @@ REST_FRAMEWORK = {
     'DEFAULT_FILTER_BACKENDS': [
         'rest_framework.filters.SearchFilter',
         'rest_framework.filters.OrderingFilter',
+         'rest_framework.filters.SearchFilter',
+    
     ],
 }
 
@@ -70,6 +85,9 @@ CORS_ALLOWED_ORIGINS = [
 
 # Swagger settings
 SWAGGER_SETTINGS = {
+    'LOGIN_URL': '/accounts/login/',  
+    'LOGOUT_URL': '/accounts/logout/',
+    'USE_SESSION_AUTH': True,
     'SECURITY_DEFINITIONS': {
         'Token': {
             'type': 'apiKey',
@@ -77,7 +95,7 @@ SWAGGER_SETTINGS = {
             'in': 'header'
         }
     },
-    'USE_SESSION_AUTH': False,
+    
 }
 
 MIDDLEWARE = [
@@ -168,10 +186,10 @@ STATIC_URL = '/static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
-
+REGISTER_URL = 'register'
 LOGIN_URL = 'login'  
 LOGIN_REDIRECT_URL = '/interactions/dashboard/'
 LOGOUT_REDIRECT_URL = '/'
-
+REGISTER_REDIRECT_URL = '/'
 # Or if you want to use a custom login page:
 #LOGIN_URL = '/customers/'  # Redirect to customers list instead of login page

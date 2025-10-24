@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ article.title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">{{ article.title }}</h1>
+        <div>
+            <a href="{% url 'support:knowledge_base' %}" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
+                <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to Knowledge Base
+            </a>
+            {% if user == article.created_by or user.is_superuser %}
+            <a href="#" class="d-none d-sm-inline-block btn btn-sm btn-primary shadow-sm ml-2">
+                <i class="fas fa-edit fa-sm text-white-50"></i> Edit Article
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card shadow mb-4">
+                <div class="card-body">
+                    <div class="article-content">
+                        {{ article.content|linebreaks }}
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <small class="text-muted">
+                                <strong>Category:</strong> 
+                                <span class="badge badge-info">{{ article.category }}</span>
+                            </small>
+                        </div>
+                        <div class="col-md-6 text-right">
+                            <small class="text-muted">
+                                <i class="fas fa-eye"></i> {{ article.view_count }} views
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Article Meta -->
+            <div class="card shadow">
+                <div class="card-body">
+                    <h6>Article Information</h6>
+                    <table class="table table-borderless table-sm">
+                        <tr>
+                            <td><strong>Created by:</strong></td>
+                            <td>{{ article.created_by.get_full_name|default:article.created_by.username }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Created on:</strong></td>
+                            <td>{{ article.created_at|date:"F j, Y" }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Last updated:</strong></td>
+                            <td>{{ article.updated_at|date:"F j, Y" }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Status:</strong></td>
+                            <td>
+                                {% if article.is_published %}
+                                <span class="badge badge-success">Published</span>
+                                {% else %}
+                                <span class="badge badge-warning">Draft</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <!-- Related Articles -->
+            {% if related_articles %}
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Related Articles</h6>
+                </div>
+                <div class="card-body">
+                    {% for related in related_articles %}
+                    <div class="mb-3">
+                        <a href="{% url 'support:article_detail' related.id %}">
+                            {{ related.title }}
+                        </a>
+                        <br>
+                        <small class="text-muted">{{ related.view_count }} views</small>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Quick Actions -->
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Quick Actions</h6>
+                </div>
+                <div class="card-body">
+                    <a href="{% url 'support:article_create' %}" class="btn btn-primary btn-block mb-2">
+                        <i class="fas fa-plus-circle"></i> Create New Article
+                    </a>
+                    <a href="{% url 'support:knowledge_base' %}?category={{ article.category }}" class="btn btn-info btn-block mb-2">
+                        <i class="fas fa-folder"></i> View {{ article.category }} Articles
+                    </a>
+                    <button class="btn btn-success btn-block" onclick="window.print()">
+                        <i class="fas fa-print"></i> Print Article
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.article-content {
+    line-height: 1.6;
+    font-size: 1.1em;
+}
+
+.article-content h1, .article-content h2, .article-content h3, .article-content h4 {
+    margin-top: 1.5em;
+    margin-bottom: 0.5em;
+}
+
+.article-content ul, .article-content ol {
+    padding-left: 2em;
+}
+
+.article-content code {
+    background-color: #f8f9fa;
+    padding: 0.2em 0.4em;
+    border-radius: 3px;
+    font-size: 0.9em;
+}
+</style>
+{% endblock %}

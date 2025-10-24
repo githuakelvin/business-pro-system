@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ campaign.name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">{{ campaign.name }}</h1>
+        <div>
+            <a href="{% url 'marketing:campaigns_list' %}" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
+                <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to Campaigns
+            </a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <!-- Campaign Information -->
+            <div class="card shadow mb-4">
+                <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="m-0 font-weight-bold text-primary">Campaign Details</h6>
+                    <span class="badge badge-{{ campaign.status }}">{{ campaign.get_status_display }}</span>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless">
+                        <tr>
+                            <th width="30%">Name:</th>
+                            <td>{{ campaign.name }}</td>
+                        </tr>
+                        <tr>
+                            <th>Description:</th>
+                            <td>{{ campaign.description|default:"No description provided" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Status:</th>
+                            <td>
+                                <span class="badge badge-{{ campaign.status }}">
+                                    {{ campaign.get_status_display }}
+                                </span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Created:</th>
+                            <td>{{ campaign.created_at|date:"M d, Y H:i" }}</td>
+                        </tr>
+                    </table>
+
+                    {% if campaign.target_audience %}
+                    <h6 class="font-weight-bold mt-4">Target Audience</h6>
+                    <div class="bg-light p-3 rounded">
+                        <pre class="mb-0"><code>{{ campaign.target_audience|pprint }}</code></pre>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <!-- Campaign Actions -->
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Campaign Actions</h6>
+                </div>
+                <div class="card-body">
+                    <div class="btn-group-vertical w-100">
+                        {% if campaign.status == 'draft' %}
+                        <button class="btn btn-success mb-2">
+                            <i class="fas fa-play"></i> Activate Campaign
+                        </button>
+                        {% elif campaign.status == 'active' %}
+                        <button class="btn btn-warning mb-2">
+                            <i class="fas fa-pause"></i> Pause Campaign
+                        </button>
+                        {% endif %}
+                        <button class="btn btn-info mb-2">
+                            <i class="fas fa-chart-line"></i> View Analytics
+                        </button>
+                        <button class="btn btn-primary mb-2">
+                            <i class="fas fa-edit"></i> Edit Campaign
+                        </button>
+                        <button class="btn btn-danger">
+                            <i class="fas fa-trash"></i> Delete Campaign
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Campaign Stats -->
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Quick Stats</h6>
+                </div>
+                <div class="card-body">
+                    <div class="text-center">
+                        <div class="mb-3">
+                            <h4 class="text-primary">0</h4>
+                            <small class="text-muted">Leads Generated</small>
+                        </div>
+                        <div class="mb-3">
+                            <h4 class="text-success">0%</h4>
+                            <small class="text-muted">Conversion Rate</small>
+                        </div>
+                        <div>
+                            <h4 class="text-info">$0</h4>
+                            <small class="text-muted">Revenue Generated</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

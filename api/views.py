@@ -1,184 +1,568 @@
-from django.shortcuts import render
-
-# Create your views here.
-from rest_framework import viewsets, status
-from rest_framework.decorators import action
+# api/views.py
+from rest_framework import viewsets, status, filters
+from rest_framework.decorators import api_view, permission_classes, action
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.authentication import TokenAuthentication
-from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework.filters import SearchFilter, OrderingFilter
-from django.db.models import Count, Sum, Avg, Q
+from rest_framework.permissions import IsAuthenticated, AllowAny, IsAdminUser
+from rest_framework.pagination import PageNumberPagination
+from django.contrib.auth.models import User
+from django.shortcuts import get_object_or_404
+from django.db.models import Q
+from django.db import models
 from django.utils import timezone
-from datetime import timedelta
+from django_filters.rest_framework import DjangoFilterBackend
 
-from customers.models import Customer, ContactPerson, CustomerNote
-from interactions.models import Interaction, Deal
+# Import serializers
 from .serializers import (
-    CustomerSerializer, ContactPersonSerializer, CustomerNoteSerializer,
-    InteractionSerializer, DealSerializer, CustomerStatsSerializer,
-    InteractionStatsSerializer, DealStatsSerializer
+    UserSerializer,
+    UserRegistrationSerializer,
+    LeadSerializer,
+    CampaignSerializer,
+    WebFormSerializer,
+    ProductSerializer,
+    InventorySerializer,
+    OrderSerializer,
+    ERPCustomerSerializer,
+    TicketSerializer,
+    KnowledgeBaseArticleSerializer,
+    CRMCustomerSerializer,
+    InteractionSerializer,
+    DealSerializer
 )
 
-class CustomerViewSet(viewsets.ModelViewSet):
-    queryset = Customer.objects.filter(is_archived=False)
-    serializer_class = CustomerSerializer
+# Import models from respective apps
+from marketing.models import Lead, Campaign, WebForm, LeadActivity
+from ERP.models import Product, Order, Customer, Inventory
+from support.models import Ticket, KnowledgeBaseArticle, TicketActivity
+from interactions.models import Customer as CRMCustomer, Interaction, Deal
+
+# Custom Pagination
+class StandardResultsSetPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = 'page_size'
+    max_page_size = 100
+
+# Authentication Views
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def register_user(request):
+    """
+    Register a new user
+    """
+    serializer = UserRegistrationSerializer(data=request.data)
+    
+    if serializer.is_valid():
+        user = serializer.save()
+        
+        # Return user data
+        user_data = UserSerializer(user).data
+        return Response({
+            'user': user_data,
+            'message': 'User registered successfully'
+        }, status=status.HTTP_201_CREATED)
+    
+    return Response({
+        'errors': serializer.errors
+    }, status=status.HTTP_400_BAD_REQUEST)
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def user_profile(request):
+    """
+    Get current user profile
+    """
+    serializer = UserSerializer(request.user)
+    return Response({
+        'user': serializer.data
+    })
+
+@api_view(['PUT'])
+@permission_classes([IsAuthenticated])
+def update_profile(request):
+    """
+    Update user profile
+    """
+    user = request.user
+    serializer = UserSerializer(user, data=request.data, partial=True)
+    
+    if serializer.is_valid():
+        serializer.save()
+        return Response({
+            'user': serializer.data,
+            'message': 'Profile updated successfully'
+        })
+    
+    return Response({
+        'errors': serializer.errors
+    }, status=status.HTTP_400_BAD_REQUEST)
+
+# Marketing API Views
+class LeadViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing leads
+    """
+    queryset = Lead.objects.all().order_by('-created_at')
+    serializer_class = LeadSerializer
     permission_classes = [IsAuthenticated]
-    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ['customer_type', 'industry', 'source', 'assigned_to']
-    search_fields = ['name', 'email', 'company', 'tags']
-    ordering_fields = ['name', 'company', 'created_at', 'last_contacted']
-    ordering = ['-created_at']
-
-    def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
-
-    @action(detail=False, methods=['get'])
-    def stats(self, request):
-        stats = {
-            'total_customers': Customer.objects.filter(is_archived=False).count(),
-            'leads': Customer.objects.filter(customer_type='lead', is_archived=False).count(),
-            'prospects': Customer.objects.filter(customer_type='prospect', is_archived=False).count(),
-            'active_customers': Customer.objects.filter(customer_type='active', is_archived=False).count(),
-            'vip_customers': Customer.objects.filter(customer_type='vip', is_archived=False).count(),
-            'inactive_customers': Customer.objects.filter(customer_type='inactive', is_archived=False).count(),
-        }
-        serializer = CustomerStatsSerializer(stats)
-        return Response(serializer.data)
+    pagination_class = StandardResultsSetPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    #filterset_fields = ['status', 'source']
+    search_fields = ['first_name', 'last_name', 'email', 'company']
+    ordering_fields = ['created_at', 'updated_at', 'status']
 
     @action(detail=True, methods=['post'])
-    def update_last_contacted(self, request, pk=None):
-        customer = self.get_object()
-        customer.last_contacted = timezone.now()
-        customer.save()
-        return Response({'status': 'last contacted date updated'})
+    def qualify(self, request, pk=None):
+        """
+        Qualify a lead
+        """
+        lead = self.get_object()
+        if lead.status != 'qualified':
+            lead.status = 'qualified'
+            lead.save()
+            
+            # Log activity
+            LeadActivity.objects.create(
+                lead=lead,
+                activity_type='qualified',
+                details={'qualified_by': request.user.username}
+            )
+            
+            serializer = self.get_serializer(lead)
+            return Response({
+                'lead': serializer.data,
+                'message': 'Lead qualified successfully'
+            })
+        return Response({
+            'message': 'Lead is already qualified'
+        }, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=True, methods=['post'])
-    def archive(self, request, pk=None):
-        customer = self.get_object()
-        customer.is_archived = True
-        customer.save()
-        return Response({'status': 'customer archived'})
+    def convert(self, request, pk=None):
+        """
+        Convert a lead to customer
+        """
+        lead = self.get_object()
+        if lead.status != 'converted':
+            lead.status = 'converted'
+            lead.save()
+            
+            # Log activity
+            LeadActivity.objects.create(
+                lead=lead,
+                activity_type='converted',
+                details={'converted_by': request.user.username}
+            )
+            
+            serializer = self.get_serializer(lead)
+            return Response({
+                'lead': serializer.data,
+                'message': 'Lead converted successfully'
+            })
+        return Response({
+            'message': 'Lead is already converted'
+        }, status=status.HTTP_400_BAD_REQUEST)
 
-class ContactPersonViewSet(viewsets.ModelViewSet):
-    queryset = ContactPerson.objects.all()
-    serializer_class = ContactPersonSerializer
+class CampaignViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing campaigns
+    """
+    queryset = Campaign.objects.all().order_by('-created_at')
+    serializer_class = CampaignSerializer
     permission_classes = [IsAuthenticated]
-    filter_backends = [DjangoFilterBackend, SearchFilter]
-    filterset_fields = ['customer', 'is_primary', 'department']
-    search_fields = ['name', 'email', 'position']
+    pagination_class = StandardResultsSetPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter]
+    #filterset_fields = ['status']
+    search_fields = ['name', 'description']
 
-class CustomerNoteViewSet(viewsets.ModelViewSet):
-    queryset = CustomerNote.objects.all()
-    serializer_class = CustomerNoteSerializer
+    @action(detail=True, methods=['post'])
+    def activate(self, request, pk=None):
+        """
+        Activate a campaign
+        """
+        campaign = self.get_object()
+        campaign.status = 'active'
+        campaign.save()
+        serializer = self.get_serializer(campaign)
+        return Response({
+            'campaign': serializer.data,
+            'message': 'Campaign activated successfully'
+        })
+
+class WebFormViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing web forms
+    """
+    queryset = WebForm.objects.all().order_by('-created_at')
+    serializer_class = WebFormSerializer
     permission_classes = [IsAuthenticated]
-    filter_backends = [DjangoFilterBackend, OrderingFilter]
-    filterset_fields = ['customer', 'priority', 'is_important']
-    ordering_fields = ['created_at', 'priority']
-    ordering = ['-created_at']
+    pagination_class = StandardResultsSetPagination
 
-    def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
+    @action(detail=True, methods=['post'])
+    def toggle_active(self, request, pk=None):
+        """
+        Toggle form active status
+        """
+        web_form = self.get_object()
+        web_form.is_active = not web_form.is_active
+        web_form.save()
+        serializer = self.get_serializer(web_form)
+        return Response({
+            'web_form': serializer.data,
+            'message': f"Form {'activated' if web_form.is_active else 'deactivated'} successfully"
+        })
 
-class InteractionViewSet(viewsets.ModelViewSet):
-    queryset = Interaction.objects.all()
-    serializer_class = InteractionSerializer
+# ERP API Views
+class ProductViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing products
+    """
+    queryset = Product.objects.filter(is_active=True).order_by('-created_at')
+    serializer_class = ProductSerializer
     permission_classes = [IsAuthenticated]
-    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ['customer', 'interaction_type', 'created_by']
-    search_fields = ['subject', 'notes', 'customer__name']
-    ordering_fields = ['interaction_date', 'created_at']
-    ordering = ['-interaction_date']
+    pagination_class = StandardResultsSetPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter]
+   # filterset_fields = ['category', 'is_active']
+    search_fields = ['name', 'sku', 'description']
 
-    def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
+class InventoryViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing inventory
+    """
+    queryset = Inventory.objects.all().order_by('-last_updated')
+    serializer_class = InventorySerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
+    filter_backends = [DjangoFilterBackend]
 
     @action(detail=False, methods=['get'])
-    def stats(self, request):
-        interactions = Interaction.objects.all()
+    def low_stock(self, request):
+        """
+        Get low stock items
+        """
+        low_stock = Inventory.objects.filter(quantity__lte=models.F('reorder_level'))
+        page = self.paginate_queryset(low_stock)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
         
-        # Apply filters from request
-        date_from = request.GET.get('date_from')
-        date_to = request.GET.get('date_to')
-        interaction_type = request.GET.get('interaction_type')
-        
-        if date_from:
-            interactions = interactions.filter(interaction_date__gte=date_from)
-        if date_to:
-            interactions = interactions.filter(interaction_date__lte=date_to)
-        if interaction_type:
-            interactions = interactions.filter(interaction_type=interaction_type)
-
-        stats = {
-            'total_interactions': interactions.count(),
-            'unique_customers': interactions.values('customer').distinct().count(),
-            'unique_users': interactions.values('created_by').distinct().count(),
-            'this_month_count': interactions.filter(
-                interaction_date__month=timezone.now().month,
-                interaction_date__year=timezone.now().year
-            ).count(),
-            'by_type': dict(interactions.values_list('interaction_type').annotate(count=Count('id')))
-        }
-        serializer = InteractionStatsSerializer(stats)
+        serializer = self.get_serializer(low_stock, many=True)
         return Response(serializer.data)
 
-class DealViewSet(viewsets.ModelViewSet):
-    queryset = Deal.objects.all()
-    serializer_class = DealSerializer
+class OrderViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing orders
+    """
+    queryset = Order.objects.all().order_by('-order_date')
+    serializer_class = OrderSerializer
     permission_classes = [IsAuthenticated]
-    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ['customer', 'status', 'created_by']
-    search_fields = ['title', 'customer__name']
-    ordering_fields = ['created_at', 'expected_close_date', 'value']
-    ordering = ['-created_at']
-
-    def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
-
-    @action(detail=False, methods=['get'])
-    def stats(self, request):
-        deals = Deal.objects.all()
-        
-        # Apply filters from request
-        status = request.GET.get('status')
-        date_from = request.GET.get('date_from')
-        date_to = request.GET.get('date_to')
-        
-        if status:
-            deals = deals.filter(status=status)
-        if date_from:
-            deals = deals.filter(created_at__gte=date_from)
-        if date_to:
-            deals = deals.filter(created_at__lte=date_to)
-
-        total_value = deals.aggregate(Sum('value'))['value__sum'] or 0
-        avg_deal_size = deals.aggregate(Avg('value'))['value__avg'] or 0
-        won_deals = deals.filter(status='won').count()
-        total_deals = deals.count()
-        win_rate = (won_deals / total_deals * 100) if total_deals > 0 else 0
-
-        stats = {
-            'total_deals': total_deals,
-            'total_value': total_value,
-            'avg_deal_size': avg_deal_size,
-            'win_rate': win_rate,
-            'by_status': dict(deals.values_list('status').annotate(count=Count('id')))
-        }
-        serializer = DealStatsSerializer(stats)
-        return Response(serializer.data)
+    pagination_class = StandardResultsSetPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter]
+   # filterset_fields = ['status']
+    search_fields = ['order_number', 'customer__name']
 
     @action(detail=True, methods=['post'])
     def update_status(self, request, pk=None):
-        deal = self.get_object()
+        """
+        Update order status
+        """
+        order = self.get_object()
         new_status = request.data.get('status')
         
-        if new_status not in dict(Deal.STATUS_CHOICES):
-            return Response(
-                {'error': 'Invalid status'}, 
-                status=status.HTTP_400_BAD_REQUEST
+        if new_status in dict(Order.ORDER_STATUS):
+            old_status = order.status
+            order.status = new_status
+            order.save()
+            
+            serializer = self.get_serializer(order)
+            return Response({
+                'order': serializer.data,
+                'message': f'Order status changed from {old_status} to {new_status}'
+            })
+        
+        return Response({
+            'error': 'Invalid status'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+class ERPCustomerViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing ERP customers
+    """
+    queryset = Customer.objects.all()
+    serializer_class = ERPCustomerSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter]
+    search_fields = ['name', 'email']
+
+# Support API Views
+class TicketViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing support tickets
+    """
+    queryset = Ticket.objects.all().order_by('-created_at')
+    serializer_class = TicketSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter]
+    #filterset_fields = ['status', 'priority']
+    search_fields = ['ticket_number', 'subject', 'customer_name', 'customer_email']
+
+    @action(detail=True, methods=['post'])
+    def add_note(self, request, pk=None):
+        """
+        Add note to ticket
+        """
+        ticket = self.get_object()
+        note = request.data.get('note', '')
+        
+        if note:
+            TicketActivity.objects.create(
+                ticket=ticket,
+                user=request.user,
+                activity_type='note',
+                description=note
             )
+            
+            # Update ticket updated_at
+            ticket.updated_at = timezone.now()
+            ticket.save()
+            
+            return Response({
+                'message': 'Note added successfully'
+            })
         
-        deal.status = new_status
-        deal.save()
+        return Response({
+            'error': 'Note content is required'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'])
+    def update_status(self, request, pk=None):
+        """
+        Update ticket status
+        """
+        ticket = self.get_object()
+        new_status = request.data.get('status')
         
-        return Response({'status': 'deal status updated'})
+        if new_status in dict(Ticket.STATUS_CHOICES):
+            old_status = ticket.status
+            ticket.status = new_status
+            
+            # Set resolved_at if status is resolved
+            if new_status == 'resolved' and not ticket.resolved_at:
+                ticket.resolved_at = timezone.now()
+            
+            ticket.save()
+            
+            # Log status change
+            TicketActivity.objects.create(
+                ticket=ticket,
+                user=request.user,
+                activity_type='status_change',
+                description=f'Status changed from {old_status} to {new_status}'
+            )
+            
+            serializer = self.get_serializer(ticket)
+            return Response({
+                'ticket': serializer.data,
+                'message': f'Ticket status updated to {new_status}'
+            })
+        
+        return Response({
+            'error': 'Invalid status'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+class KnowledgeBaseArticleViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing knowledge base articles
+    """
+    queryset = KnowledgeBaseArticle.objects.filter(is_published=True).order_by('-created_at')
+    serializer_class = KnowledgeBaseArticleSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter]
+    #filterset_fields = ['category']
+    search_fields = ['title', 'content', 'category']
+
+    @action(detail=True, methods=['post'])
+    def increment_views(self, request, pk=None):
+        """
+        Increment article view count
+        """
+        article = self.get_object()
+        article.view_count += 1
+        article.save()
+        return Response({
+            'view_count': article.view_count,
+            'message': 'View count updated'
+        })
+
+# CRM API Views
+class CRMCustomerViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing CRM customers
+    """
+    queryset = CRMCustomer.objects.all()
+    serializer_class = CRMCustomerSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter]
+    search_fields = ['first_name', 'last_name', 'email', 'company']
+
+class InteractionViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing customer interactions
+    """
+    queryset = Interaction.objects.all().order_by('-created_at')
+    serializer_class = InteractionSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter]
+    #filterset_fields = ['interaction_type']
+    search_fields = ['notes', 'customer__name']
+
+class DealViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for managing deals
+    """
+    queryset = Deal.objects.all().order_by('-created_at')
+    serializer_class = DealSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter]
+    #filterset_fields = ['status', 'stage']
+    search_fields = ['title', 'customer__name']
+
+    @action(detail=True, methods=['post'])
+    def update_stage(self, request, pk=None):
+        """
+        Update deal stage
+        """
+        deal = self.get_object()
+        new_stage = request.data.get('stage')
+        
+        if new_stage in dict(Deal.STAGE_CHOICES):
+            old_stage = deal.stage
+            deal.stage = new_stage
+            deal.save()
+            
+            serializer = self.get_serializer(deal)
+            return Response({
+                'deal': serializer.data,
+                'message': f'Deal stage updated from {old_stage} to {new_stage}'
+            })
+        
+        return Response({
+            'error': 'Invalid stage'
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+# Dashboard and Analytics Views
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def dashboard_stats(request):
+    """
+    Get dashboard statistics
+    """
+    # Marketing stats
+    total_leads = Lead.objects.count()
+    converted_leads = Lead.objects.filter(status='converted').count()
+    active_campaigns = Campaign.objects.filter(status='active').count()
+
+    # ERP stats
+    total_products = Product.objects.filter(is_active=True).count()
+    low_stock_items = Inventory.objects.filter(quantity__lte=models.F('reorder_level')).count()
+    total_orders = Order.objects.count()
+
+    # Support stats
+    total_tickets = Ticket.objects.count()
+    open_tickets = Ticket.objects.filter(status__in=['open', 'in_progress']).count()
+    high_priority_tickets = Ticket.objects.filter(priority__in=['high', 'urgent']).count()
+
+    # CRM stats
+    total_customers = CRMCustomer.objects.count()
+    total_interactions = Interaction.objects.count()
+    total_deals = Deal.objects.count()
+
+    return Response({
+        'marketing': {
+            'total_leads': total_leads,
+            'converted_leads': converted_leads,
+            'active_campaigns': active_campaigns,
+            'conversion_rate': round((converted_leads / total_leads * 100) if total_leads > 0 else 0, 2)
+        },
+        'erp': {
+            'total_products': total_products,
+            'low_stock_items': low_stock_items,
+            'total_orders': total_orders
+        },
+        'support': {
+            'total_tickets': total_tickets,
+            'open_tickets': open_tickets,
+            'high_priority_tickets': high_priority_tickets
+        },
+        'crm': {
+            'total_customers': total_customers,
+            'total_interactions': total_interactions,
+            'total_deals': total_deals
+        }
+    })
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def search_all(request):
+    """
+    Search across all systems
+    """
+    query = request.GET.get('q', '')
+    
+    if not query:
+        return Response({'error': 'Search query is required'}, status=status.HTTP_400_BAD_REQUEST)
+    
+    results = {}
+    
+    # Search in marketing
+    marketing_leads = Lead.objects.filter(
+        Q(first_name__icontains=query) |
+        Q(last_name__icontains=query) |
+        Q(email__icontains=query) |
+        Q(company__icontains=query)
+    )[:10]
+    results['leads'] = LeadSerializer(marketing_leads, many=True).data
+    
+    # Search in CRM
+    crm_customers = CRMCustomer.objects.filter(
+        Q(first_name__icontains=query) |
+        Q(last_name__icontains=query) |
+        Q(email__icontains=query) |
+        Q(company__icontains=query)
+    )[:10]
+    results['crm_customers'] = CRMCustomerSerializer(crm_customers, many=True).data
+    
+    # Search in support
+    support_tickets = Ticket.objects.filter(
+        Q(subject__icontains=query) |
+        Q(customer_name__icontains=query) |
+        Q(customer_email__icontains=query)
+    )[:10]
+    results['tickets'] = TicketSerializer(support_tickets, many=True).data
+    
+    # Search in knowledge base
+    kb_articles = KnowledgeBaseArticle.objects.filter(
+        Q(title__icontains=query) |
+        Q(content__icontains=query) |
+        Q(category__icontains=query)
+    )[:10]
+    results['articles'] = KnowledgeBaseArticleSerializer(kb_articles, many=True).data
+    
+    return Response(results)
+
+# Health Check
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def health_check(request):
+    """
+    API health check
+    """
+    return Response({
+        'status': 'healthy',
+        'timestamp': timezone.now().isoformat(),
+        'version': '1.0.0'
+    })

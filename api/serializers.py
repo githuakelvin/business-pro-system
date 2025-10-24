@@ -1,101 +1,179 @@
+# api/serializers.py
 from rest_framework import serializers
-from customers.models import Customer, ContactPerson, CustomerNote
-from interactions.models import Interaction, Deal
 from django.contrib.auth.models import User
+from marketing.models import Lead, Campaign, WebForm
+from ERP.models import Product, Order, Customer, Inventory
+from support.models import Ticket, KnowledgeBaseArticle
+from interactions.models import Customer as CRMCustomer, Interaction, Deal
 
+# User Serializers
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'first_name', 'last_name']
-        read_only_fields = ['id']
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'is_staff']
+        read_only_fields = ['id', 'is_staff']
 
-class ContactPersonSerializer(serializers.ModelSerializer):
+class UserRegistrationSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, min_length=8)
+    password_confirm = serializers.CharField(write_only=True)
+
+    class Meta:
+        model = User
+        fields = ['username', 'email', 'first_name', 'last_name', 'password', 'password_confirm']
+
+    def validate(self, data):
+        if data['password'] != data['password_confirm']:
+            raise serializers.ValidationError("Passwords do not match")
+        return data
+
+    def create(self, validated_data):
+        validated_data.pop('password_confirm')
+        user = User.objects.create_user(
+            username=validated_data['username'],
+            email=validated_data['email'],
+            password=validated_data['password'],
+            first_name=validated_data.get('first_name', ''),
+            last_name=validated_data.get('last_name', '')
+        )
+        return user
+
+# Marketing Serializers
+class LeadSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Lead
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+class CampaignSerializer(serializers.ModelSerializer):
+    lead_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Campaign
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at']
+
+    def get_lead_count(self, obj):
+        return Lead.objects.filter(source=obj.name).count()
+
+class WebFormSerializer(serializers.ModelSerializer):
+    submission_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = WebForm
+        fields = '__all__'
+        read_only_fields = ['id', 'embed_code', 'created_at']
+
+    def get_submission_count(self, obj):
+        from marketing.models import LeadActivity
+        return LeadActivity.objects.filter(
+            activity_type='form_submit',
+            details__form_name=obj.name
+        ).count()
+
+# ERP Serializers
+class ProductSerializer(serializers.ModelSerializer):
+    inventory_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Product
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at']
+
+    def get_inventory_count(self, obj):
+        try:
+            inventory = Inventory.objects.get(product=obj)
+            return inventory.quantity
+        except Inventory.DoesNotExist:
+            return 0
+
+class InventorySerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source='product.name', read_only=True)
+    product_sku = serializers.CharField(source='product.sku', read_only=True)
+
+    class Meta:
+        model = Inventory
+        fields = '__all__'
+        read_only_fields = ['id', 'last_updated']
+
+class OrderSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
-    
-    class Meta:
-        model = ContactPerson
-        fields = [
-            'id', 'customer', 'customer_name', 'name', 'email', 'phone', 
-            'position', 'department', 'is_primary', 'notes'
-        ]
-        read_only_fields = ['id']
+    customer_email = serializers.CharField(source='customer.email', read_only=True)
 
-class CustomerNoteSerializer(serializers.ModelSerializer):
-    created_by_name = serializers.CharField(source='created_by.username', read_only=True)
-    
     class Meta:
-        model = CustomerNote
-        fields = [
-            'id', 'customer', 'title', 'content', 'priority', 
-            'is_important', 'created_by', 'created_by_name',
-            'created_at', 'updated_at'
-        ]
-        read_only_fields = ['id', 'created_by', 'created_at', 'updated_at']
+        model = Order
+        fields = '__all__'
+        read_only_fields = ['id', 'order_number', 'order_date']
 
-class CustomerSerializer(serializers.ModelSerializer):
-    contacts = ContactPersonSerializer(many=True, read_only=True)
-    notes = CustomerNoteSerializer(many=True, read_only=True)
-    assigned_to_name = serializers.CharField(source='assigned_to.get_full_name', read_only=True)
-    created_by_name = serializers.CharField(source='created_by.username', read_only=True)
-    interaction_count = serializers.IntegerField(read_only=True)
-    deal_count = serializers.IntegerField(read_only=True)
-    
+class ERPCustomerSerializer(serializers.ModelSerializer):
+    total_orders = serializers.SerializerMethodField()
+    total_spent = serializers.SerializerMethodField()
+
     class Meta:
         model = Customer
-        fields = [
-            'id', 'name', 'email', 'phone', 'company', 'industry', 
-            'website', 'address', 'customer_type', 'source', 'tags',
-            'assigned_to', 'assigned_to_name', 'created_by', 'created_by_name',
-            'created_at', 'updated_at', 'last_contacted', 'is_archived', 'notes',
-            'contacts', 'interaction_count', 'deal_count'
-        ]
-        read_only_fields = ['id', 'created_by', 'created_at', 'updated_at']
+        fields = '__all__'
+        read_only_fields = ['id']
+
+    def get_total_orders(self, obj):
+        return Order.objects.filter(customer=obj).count()
+
+    def get_total_spent(self, obj):
+        from django.db.models import Sum
+        total = Order.objects.filter(customer=obj).aggregate(Sum('total_amount'))
+        return total['total_amount__sum'] or 0
+
+# Support Serializers
+class TicketSerializer(serializers.ModelSerializer):
+    assigned_agent_name = serializers.CharField(source='assigned_agent.get_full_name', read_only=True)
+    activity_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Ticket
+        fields = '__all__'
+        read_only_fields = ['id', 'ticket_number', 'created_at', 'updated_at']
+
+    def get_activity_count(self, obj):
+        from support.models import TicketActivity
+        return TicketActivity.objects.filter(ticket=obj).count()
+
+class KnowledgeBaseArticleSerializer(serializers.ModelSerializer):
+    author_name = serializers.CharField(source='created_by.get_full_name', read_only=True)
+
+    class Meta:
+        model = KnowledgeBaseArticle
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at', 'updated_at', 'view_count']
+
+# CRM Serializers
+class CRMCustomerSerializer(serializers.ModelSerializer):
+    interaction_count = serializers.SerializerMethodField()
+    deal_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CRMCustomer
+        fields = '__all__'
+
+    def get_interaction_count(self, obj):
+        return Interaction.objects.filter(customer=obj).count()
+
+    def get_deal_count(self, obj):
+        return Deal.objects.filter(customer=obj).count()
 
 class InteractionSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
-    created_by_name = serializers.CharField(source='created_by.username', read_only=True)
-    
+
     class Meta:
         model = Interaction
-        fields = [
-            'id', 'customer', 'customer_name', 'interaction_type', 
-            'subject', 'notes', 'created_by', 'created_by_name',
-            'interaction_date', 'created_at'
-        ]
-        read_only_fields = ['id', 'created_by', 'created_at']
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at']
 
 class DealSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
-    created_by_name = serializers.CharField(source='created_by.username', read_only=True)
-    
+    interaction_count = serializers.SerializerMethodField()
+
     class Meta:
         model = Deal
-        fields = [
-            'id', 'customer', 'customer_name', 'title', 'value', 
-            'status', 'expected_close_date', 'created_by', 'created_by_name',
-            'created_at', 'updated_at'
-        ]
-        read_only_fields = ['id', 'created_by', 'created_at', 'updated_at']
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at']
 
-# Statistics Serializers
-class CustomerStatsSerializer(serializers.Serializer):
-    total_customers = serializers.IntegerField()
-    leads = serializers.IntegerField()
-    prospects = serializers.IntegerField()
-    active_customers = serializers.IntegerField()
-    vip_customers = serializers.IntegerField()
-    inactive_customers = serializers.IntegerField()
-
-class InteractionStatsSerializer(serializers.Serializer):
-    total_interactions = serializers.IntegerField()
-    unique_customers = serializers.IntegerField()
-    unique_users = serializers.IntegerField()
-    this_month_count = serializers.IntegerField()
-    by_type = serializers.DictField()
-
-class DealStatsSerializer(serializers.Serializer):
-    total_deals = serializers.IntegerField()
-    total_value = serializers.DecimalField(max_digits=12, decimal_places=2)
-    avg_deal_size = serializers.DecimalField(max_digits=10, decimal_places=2)
-    win_rate = serializers.FloatField()
-    by_status = serializers.DictField()
+    def get_interaction_count(self, obj):
+        return Interaction.objects.filter(customer=obj.customer).count()

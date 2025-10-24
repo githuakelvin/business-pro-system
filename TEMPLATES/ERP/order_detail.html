@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+
+{% block title %}Order {{ order.order_number }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-8">
+            <!-- Order Items -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5>Order Items</h5>
+                    <span class="badge badge-{{ order.status }}">{{ order.get_status_display }}</span>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>SKU</th>
+                                    <th>Quantity</th>
+                                    <th>Unit Price</th>
+                                    <th>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in order_items %}
+                                <tr>
+                                    <td>{{ item.product.name }}</td>
+                                    <td>{{ item.product.sku }}</td>
+                                    <td>{{ item.quantity }}</td>
+                                    <td>${{ item.unit_price }}</td>
+                                    <td>${{ item.line_total }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="4" class="text-right"><strong>Total:</strong></td>
+                                    <td><strong>${{ order.total_amount }}</strong></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <!-- Order Information -->
+            <div class="card">
+                <div class="card-header">
+                    <h5>Order Information</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless">
+                        <tr>
+                            <th>Order Number:</th>
+                            <td>{{ order.order_number }}</td>
+                        </tr>
+                        <tr>
+                            <th>Customer:</th>
+                            <td>{{ order.customer.name }}</td>
+                        </tr>
+                        <tr>
+                            <th>Email:</th>
+                            <td>{{ order.customer.email }}</td>
+                        </tr>
+                        <tr>
+                            <th>Order Date:</th>
+                            <td>{{ order.order_date|date:"M d, Y H:i" }}</td>
+                        </tr>
+                        <tr>
+                            <th>CRM Deal ID:</th>
+                            <td>
+                                {% if order.crm_deal_id %}
+                                <a href="{% url 'crm:deal_detail' order.crm_deal_id %}" class="btn btn-sm btn-outline-primary">
+                                    View in CRM
+                                </a>
+                                {% else %}
+                                <span class="text-muted">Not linked</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Order Actions -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5>Order Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="btn-group-vertical w-100">
+                        {% if order.status == 'confirmed' %}
+                        <button class="btn btn-success mb-2" onclick="updateOrderStatus({{ order.id }}, 'shipped')">
+                            Mark as Shipped
+                        </button>
+                        {% endif %}
+                        {% if order.status == 'shipped' %}
+                        <button class="btn btn-primary mb-2" onclick="updateOrderStatus({{ order.id }}, 'delivered')">
+                            Mark as Delivered
+                        </button>
+                        {% endif %}
+                        {% if order.status != 'cancelled' %}
+                        <button class="btn btn-danger mb-2" onclick="updateOrderStatus({{ order.id }}, 'cancelled')">
+                            Cancel Order
+                        </button>
+                        {% endif %}
+                        <a href="{% url 'erp:invoices_list' %}?order={{ order.id }}" class="btn btn-info">
+                            Create Invoice
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function updateOrderStatus(orderId, status) {
+    fetch(`/erp/api/orders/${orderId}/status/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}',
+        },
+        body: JSON.stringify({status: status})
+    }).then(response => response.json())
+      .then(data => {
+          if (data.success) {
+              location.reload();
+          } else {
+              alert('Error: ' + data.error);
+          }
+      });
+}
+</script>
+{% endblock %}
